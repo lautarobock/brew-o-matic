@@ -399,3 +399,5 @@ exports.removeFromFavorites = function(req,res) {
 };
 
 exports.startSession = startSession;
+exports.buildNewUser = buildNewUser;
+exports.emailQuery = emailQuery;

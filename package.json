@@ -24,6 +24,7 @@
     "start": "bash ./etc/bin/startup-prod.sh",
     "test": "./run-test.sh",
     "min": "bash ./etc/bin/conf.prod.sh",
+    "seed:test-user": "node etc/bin/seed-test-user.js",
     "postinstall": "npm run min"
   }
 }
