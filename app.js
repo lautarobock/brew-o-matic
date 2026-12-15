@@ -5,6 +5,7 @@
 var express = require('express');
 //var routes = require('./routes');
 var user = require('./routes/user');
+var googleAuth = require('./util/googleAuth.js');
 var model = require('./domain/model.js');
 var notifications = require('./util/notifications.js');
 var http = require('http');
@@ -94,6 +95,12 @@ var stats = require("./routes/stats.js");
 // hack for avoid timeout looking for socket.io
 app.get('/socket.io', function(req, res, next) {
     res.status(204).send();
+});
+// Config publica para el front: el client id de Google sale de GOOGLE_CLIENT_ID
+// (permite usar otro client id en local/stage sin tocar codigo).
+app.get('/js/google-config.js', function(req, res) {
+    res.type('application/javascript');
+    res.send('window.BOM_GOOGLE_CLIENT_ID = ' + JSON.stringify(googleAuth.clientId()) + ';');
 });
 app.get('/user/accessCode/:accessCode', user.getByAccessCode);
 app.get('/user/google_:google_id', user.getByGoogleId);

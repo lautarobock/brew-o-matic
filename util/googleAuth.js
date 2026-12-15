@@ -77,5 +77,7 @@ exports.verifyIdToken = function(idToken, cb) {
     });
 };
 
+exports.clientId = clientId;
+
 // Expuesto para tests
 exports._validateClaims = validateClaims;

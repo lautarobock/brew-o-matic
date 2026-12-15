@@ -37,6 +37,7 @@
         <script src="js/lib/angular-chart/angular-chart.min.js"></script>
 
         <script src="js/all.js"></script>
+        <script src="js/google-config.js"></script>
 
   </head>
   <body ng-controller="MainController" id="MainController">
@@ -218,7 +219,8 @@
             var s = document.getElementsByTagName('script')[0]; s.parentNode.insertBefore(po, s);
         })();
 
-        var google_client_id = '819410194566.apps.googleusercontent.com';
+        // Lo define /js/google-config.js a partir de GOOGLE_CLIENT_ID del server
+        var google_client_id = window.BOM_GOOGLE_CLIENT_ID;
 
         /**
          * Arranque del login. Orden de prioridad:
@@ -239,7 +241,8 @@
             } else if ( getParameterByName('googleId') ) {
                 cb({
                     googleId: getParameterByName('googleId'),
-                    name: getParameterByName('name')
+                    name: getParameterByName('name'),
+                    email: getParameterByName('email')
                 });
             } else {
                 initGoogleButton();
