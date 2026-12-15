@@ -94,7 +94,8 @@
                 </div>
 
                 <div class="panel panel-default bom-auth-card">
-                    <div class="panel-body">
+                    <div class="panel-body" ng-if="auth.signup" ng-include="'partial/user/signup.html'"></div>
+                    <div class="panel-body" ng-hide="auth.signup">
                         <div class="alert alert-danger" ng-show="loginError">{{loginError}}</div>
 
                         <h4>Ingresá con tu email</h4>
@@ -115,6 +116,9 @@
                         <div id="googleButton" class="bom-auth-google"></div>
                         <p class="help-block text-center bom-auth-note">
                             ¿Es tu primera vez o todavía no tenés contraseña? Entrá con Google y la creás en un paso.
+                        </p>
+                        <p class="text-center bom-auth-note" ng-show="auth.signupEnabled">
+                            ¿No usás Google? <a href="" ng-click="auth.signup = true">Creá tu cuenta con tu email</a>
                         </p>
                     </div>
                 </div>

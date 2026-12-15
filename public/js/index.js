@@ -214,6 +214,9 @@
             $location.path(path);
         };
 
+        // signupEnabled lo define /js/google-config.js: sin SMTP no hay registro
+        $scope.auth = { signup: false, signupEnabled: !!window.BOM_EMAIL_SIGNUP };
+
         $scope.loginPassword = function() {
             User.loginPassword({email: $scope.email, password: $scope.password}, function(user) {
                 $rootScope.loginSuccess = true;

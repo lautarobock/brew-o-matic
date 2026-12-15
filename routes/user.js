@@ -7,6 +7,7 @@ var mongoose = require('mongoose');
 var Arrays = require("../public/js/util/util.js").Arrays;
 
 var MIN_PASSWORD_LENGTH = 6;
+exports.MIN_PASSWORD_LENGTH = MIN_PASSWORD_LENGTH;
 
 function toClientUser(user) {
     if (!user) return user;
@@ -15,6 +16,7 @@ function toClientUser(user) {
     delete obj.password;
     return obj;
 }
+exports.toClientUser = toClientUser;
 
 /**
  * Deja al usuario logueado en la sesion del server.
@@ -41,6 +43,7 @@ function touchLogin(user, email) {
 function normalizeEmail(email) {
     return typeof email === 'string' ? email.trim().toLowerCase() : email;
 }
+exports.normalizeEmail = normalizeEmail;
 
 /**
  * Filtro Mongo que matchea el email sin importar mayusculas/minusculas
@@ -234,6 +237,26 @@ exports.getByGoogleId = function(req, res){
 };
 
 /**
+ * Busca al usuario de una cuenta de Google. Si no hay, pero existe una cuenta
+ * registrada con ese mismo email, las asocia para no duplicarla. Solo si el
+ * email esta validado de los dos lados: si no, seria de otra persona.
+ */
+function findGoogleUser(googleId, email, cb) {
+    model.User.findOne({ $or: [{ google_id: googleId }, { linkedGoogleId: googleId }] })
+        .select('+password').exec(function(err, user) {
+            if (err || user || !email) return cb(err, user);
+            var query = emailQuery(email);
+            query.emailVerified = true;
+            query.linkedGoogleId = { $exists: false };
+            model.User.findOneAndUpdate(query, { linkedGoogleId: googleId }, { new: true })
+                .select('+password').exec(cb);
+        });
+}
+
+// Expuesto para tests
+exports._findGoogleUser = findGoogleUser;
+
+/**
  * POST /user/login_google  { credential: <ID token de Google Identity Services> }
  * Valida el token con Google, busca o crea el usuario y abre sesion.
  */
@@ -247,7 +270,7 @@ exports.loginGoogle = function(req, res) {
         }
         var email = profile.emailVerified ? normalizeEmail(profile.email) : undefined;
 
-        model.User.findOne({ google_id: profile.googleId }).select('+password').exec(function(err, user) {
+        findGoogleUser(profile.googleId, email, function(err, user) {
             if (err) {
                 res.status(500).send({ error: err });
                 return;
@@ -399,3 +422,5 @@ exports.removeFromFavorites = function(req,res) {
 };
 
 exports.startSession = startSession;
+exports.buildNewUser = buildNewUser;
+exports.emailQuery = emailQuery;

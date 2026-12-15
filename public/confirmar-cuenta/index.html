@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Activar tu cuenta - Brew-o-Matic</title>
+    <!-- Solo recursos propios: el token de la URL no tiene que llegar a terceros -->
+    <link rel="stylesheet" href="/bower_components/bootstrap/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/css/auth.css">
+</head>
+<body>
+<div class="container">
+    <div class="bom-auth">
+        <div class="bom-auth-intro">
+            <h1>Brew-o-Matic</h1>
+            <p class="lead">Falta un solo paso para activar tu cuenta.</p>
+        </div>
+        <div class="panel panel-default bom-auth-card">
+            <div class="panel-body">
+                <div class="alert alert-danger" id="error" role="alert" hidden></div>
+                <button type="button" class="btn btn-danger btn-lg btn-block" id="confirm">Activar mi cuenta</button>
+                <p class="text-center bom-auth-note"><a href="/">Ir a Brew-o-Matic</a></p>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+    (function() {
+        var button = document.getElementById('confirm');
+        var error = document.getElementById('error');
+        var token = window.location.hash.slice(1);
+
+        function showError(message, canRetry) {
+            error.textContent = message;
+            error.hidden = false;
+            button.disabled = false;
+            // Clase de Bootstrap: .btn-block pisa el atributo hidden
+            button.className += canRetry ? '' : ' hidden';
+        }
+
+        if (!token) {
+            showError('El link está incompleto. Abrilo de nuevo desde el mail que te mandamos.', false);
+            return;
+        }
+
+        button.addEventListener('click', function() {
+            button.disabled = true;
+            error.hidden = true;
+            var xhr = new XMLHttpRequest();
+            xhr.open('POST', '/user/confirm');
+            xhr.setRequestHeader('Content-Type', 'application/json');
+            xhr.onload = function() {
+                var data = {};
+                try { data = JSON.parse(xhr.responseText); } catch (e) {}
+                if (xhr.status === 200) {
+                    // Igual que en LoginController: deja la sesion iniciada
+                    localStorage.setItem('bomuser', JSON.stringify(data));
+                    window.location.replace('/');
+                } else {
+                    showError(data.error || 'Hubo un problema. Intentá nuevamente.', xhr.status >= 500);
+                }
+            };
+            xhr.onerror = function() {
+                showError('No pudimos conectarnos. Revisá tu conexión e intentá nuevamente.', true);
+            };
+            xhr.send(JSON.stringify({ token: token }));
+        });
+    })();
+</script>
+</body>
+</html>

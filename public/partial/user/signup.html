@@ -1,0 +1,60 @@
+<div ng-controller="SignupCtrl">
+    <div ng-hide="sent">
+        <h4>Creá tu cuenta</h4>
+        <form name="signupForm" ng-submit="submit()" novalidate>
+            <div class="form-group">
+                <label for="signupName">Nombre</label>
+                <input type="text" class="form-control input-lg" id="signupName" maxlength="60"
+                       ng-model="form.name" autocomplete="name" />
+                <span class="help-block">Es el nombre que van a ver los demás en tus recetas públicas.</span>
+            </div>
+
+            <div class="form-group" ng-class="{'has-error': signupForm.signupEmail.$touched && !emailValid()}">
+                <label for="signupEmail">Email</label>
+                <input type="email" class="form-control input-lg" id="signupEmail" name="signupEmail"
+                       ng-model="form.email" autocomplete="email" placeholder="tu@email.com" />
+                <span class="help-block" ng-show="signupForm.signupEmail.$touched && !emailValid()">Ingresá un email válido.</span>
+            </div>
+
+            <div class="form-group">
+                <label for="signupPassword">Contraseña</label>
+                <input type="password" class="form-control input-lg" id="signupPassword"
+                       ng-model="form.password" autocomplete="new-password"
+                       placeholder="Mínimo {{minLength}} caracteres" />
+            </div>
+
+            <div class="form-group" ng-class="{'has-error': form.confirm && !passwordsMatch()}">
+                <label for="signupConfirm">Repetí la contraseña</label>
+                <input type="password" class="form-control input-lg" id="signupConfirm"
+                       ng-model="form.confirm" autocomplete="new-password" />
+                <span class="help-block" ng-show="form.confirm && !passwordsMatch()">Las contraseñas no coinciden.</span>
+            </div>
+
+            <div class="alert alert-danger" ng-show="error">{{error}}</div>
+
+            <button type="submit" class="btn btn-danger btn-lg btn-block" ng-disabled="!canSubmit()">
+                <span ng-hide="sending">Crear cuenta</span>
+                <span ng-show="sending"><i class="fa fa-spinner fa-spin"></i> Enviando...</span>
+            </button>
+        </form>
+    </div>
+
+    <div ng-show="sent">
+        <h4>Revisá tu mail</h4>
+        <p>Te mandamos un link a <strong>{{form.email}}</strong>. Abrilo para activar tu cuenta: vence en 24 horas.</p>
+        <p>Si no lo encontrás, fijate en la carpeta de spam.</p>
+
+        <div class="alert alert-success" ng-show="resent">Te lo mandamos de nuevo.</div>
+        <div class="alert alert-danger" ng-show="error">{{error}}</div>
+
+        <button type="button" class="btn btn-default btn-lg btn-block" ng-click="submit()" ng-disabled="sending">
+            <span ng-hide="sending">Reenviar el mail</span>
+            <span ng-show="sending"><i class="fa fa-spinner fa-spin"></i> Enviando...</span>
+        </button>
+        <p class="text-center bom-auth-note"><a href="" ng-click="edit()">Corregir mis datos</a></p>
+    </div>
+
+    <p class="text-center bom-auth-note">
+        ¿Ya tenés cuenta? <a href="" ng-click="auth.signup = false">Ingresar</a>
+    </p>
+</div>
