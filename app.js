@@ -104,6 +104,7 @@ app.get('/socket.io', function(req, res, next) {
 app.get('/js/google-config.js', function(req, res) {
     res.type('application/javascript');
     // "Crear cuenta" y "Olvidé mi contraseña" se muestran solo si el server puede mandar mails
+    // La app Android tambien lee BOM_MAIL_ENABLED de aca: no cambiar nombre ni formato
     res.send('window.BOM_GOOGLE_CLIENT_ID = ' + JSON.stringify(googleAuth.clientId()) + ';\n' +
         'window.BOM_MAIL_ENABLED = ' + mailer.isConfigured() + ';');
 });
