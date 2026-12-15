@@ -215,20 +215,16 @@
         };
 
         $scope.loginPassword = function() {
-            console.log('loginPassword', $scope.email, $scope.password);
             User.loginPassword({email: $scope.email, password: $scope.password}, function(user) {
                 $rootScope.loginSuccess = true;
-                $scope.loginError = '';
+                $rootScope.loginError = '';
                 $rootScope.user = user;
                 localStorage.setItem('bomuser', JSON.stringify(user));
-                // $rootScope.$apply();
-                console.log(user);
-            }, function() {
+            }, function(response) {
                 $rootScope.loginSuccess = false;
-                $scope.loginError = 'Error al iniciar sesión';
-                // $rootScope.$apply();
+                $rootScope.loginError = (response && response.data && response.data.error) || 'Error al iniciar sesión';
             });
-        }
+        };
     });
 
 

@@ -1,0 +1,82 @@
+/* Pantallas de acceso y registro (index.html / partial/user/register.html) */
+
+.bom-auth {
+    max-width: 440px;
+    margin: 2em auto 3em;
+}
+
+.bom-auth-intro {
+    text-align: center;
+    margin-bottom: 1.5em;
+}
+
+.bom-auth-intro h1 {
+    font-size: 2em;
+    margin-top: 0;
+}
+
+.bom-auth-intro .lead {
+    color: #777;
+    margin-bottom: 0;
+}
+
+.bom-auth-card {
+    border-radius: 8px;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+}
+
+.bom-auth-card .panel-body {
+    padding: 28px;
+}
+
+.bom-auth-card h4 {
+    margin-top: 0;
+    margin-bottom: 1em;
+}
+
+.bom-auth-divider {
+    position: relative;
+    text-align: center;
+    margin: 1.5em 0;
+    color: #999;
+}
+
+.bom-auth-divider:before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    border-top: 1px solid #e5e5e5;
+}
+
+.bom-auth-divider span {
+    position: relative;
+    background: #fff;
+    padding: 0 12px;
+}
+
+.bom-auth-google {
+    display: flex;
+    justify-content: center;
+    min-height: 44px;
+}
+
+.bom-auth-note {
+    margin: 1.2em 0 0;
+    font-size: 0.9em;
+    color: #888;
+}
+
+.bom-auth-info {
+    background: #f4f8fb;
+    border-left: 3px solid #5bc0de;
+    padding: 10px 14px;
+    margin-bottom: 1.5em;
+    color: #555;
+    font-size: 0.95em;
+}
+
+.bom-auth-email {
+    font-weight: bold;
+}
