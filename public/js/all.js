@@ -214,8 +214,9 @@
             $location.path(path);
         };
 
-        // signupEnabled lo define /js/google-config.js: sin SMTP no hay registro
-        $scope.auth = { signup: false, signupEnabled: !!window.BOM_EMAIL_SIGNUP };
+        // view: 'login', 'signup' o 'forgot'. mailEnabled lo define
+        // /js/google-config.js: sin SMTP no hay registro ni recuperacion.
+        $scope.auth = { view: 'login', mailEnabled: !!window.BOM_MAIL_ENABLED };
 
         $scope.loginPassword = function() {
             User.loginPassword({email: $scope.email, password: $scope.password}, function(user) {
@@ -5968,7 +5969,8 @@
             updatePassword: {method: 'PUT', params: {type:'password'}},
             loginPassword: {method: 'POST', params: {type:'login_password'}},
             loginGoogle: {method: 'POST', params: {type:'login_google'}},
-            register: {method: 'POST', params: {type:'register'}}
+            register: {method: 'POST', params: {type:'register'}},
+            forgotPassword: {method: 'POST', params: {type:'forgot_password'}}
         });
     });
 
@@ -7769,6 +7771,51 @@ data.factory('State', function() {
             $scope.sent = false;
             $scope.resent = false;
             $scope.error = '';
+        };
+    });
+
+})();
+
+(function() {
+
+    var login = angular.module('login');
+
+    /**
+     * "¿Olvidaste tu contraseña?": pide el email y el backend manda un link
+     * para elegir una nueva en /recuperar-contrasena/.
+     */
+    login.controller('ForgotCtrl', function($scope, User) {
+
+        var EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        // Si ya lo escribio en el login no se lo pedimos de nuevo
+        $scope.form = { email: $scope.email || '' };
+        $scope.sending = false;
+        $scope.sent = false;
+        $scope.resent = false;
+        $scope.error = '';
+
+        $scope.canSubmit = function() {
+            return !$scope.sending && EMAIL_REGEX.test($scope.form.email || '');
+        };
+
+        // Tambien se usa para reenviar el mail: el pedido es el mismo
+        $scope.submit = function() {
+            if (!$scope.canSubmit()) return;
+            var resend = $scope.sent;
+            $scope.sending = true;
+            $scope.resent = false;
+            $scope.error = '';
+
+            User.forgotPassword({ email: $scope.form.email }, function() {
+                $scope.sending = false;
+                $scope.sent = true;
+                $scope.resent = resend;
+            }, function(response) {
+                $scope.sending = false;
+                $scope.error = (response && response.data && response.data.error) ||
+                    'No pudimos enviar el mail. Intentá nuevamente.';
+            });
         };
     });
 

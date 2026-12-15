@@ -12,6 +12,14 @@ exports.PendingUser = mongoose.model("PendingUser", new Schema({
     createdAt: { type: Date, default: Date.now, expires: PENDING_USER_TTL_SECONDS }
 }));
 
+// Pedidos para recuperar la contraseña: se borran solos a la hora
+var PASSWORD_RESET_TTL_SECONDS = 60 * 60;
+exports.PASSWORD_RESET_TTL_SECONDS = PASSWORD_RESET_TTL_SECONDS;
+exports.PasswordReset = mongoose.model("PasswordReset", new Schema({
+    user_id: Schema.Types.ObjectId,
+    tokenHash: { type: String, index: true },
+    createdAt: { type: Date, default: Date.now, expires: PASSWORD_RESET_TTL_SECONDS }
+}));
 
 exports.User = mongoose.model("User",new Schema({
     google_id: {type: String, index: true},

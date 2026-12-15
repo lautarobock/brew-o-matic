@@ -12,62 +12,19 @@ var crypto = require('crypto');
 var model = require('../domain/model.js');
 var actions = require('./actions.js');
 var users = require('./user.js');
-var passwords = require('../util/password.js');
+var auth = require('../util/authRequest.js');
 var mailer = require('../util/mailer.js');
-var rateLimit = require('../util/rateLimit.js');
 
-var EMAIL_REGEX = /^[^\s@,;:<>()"\\]+@[^\s@,;:<>()"\\]+\.[^\s@,;:<>()"\\]+$/;
 var MAX_NAME_LENGTH = 60;
-var MAX_EMAIL_LENGTH = 254;
-var MAX_PASSWORD_LENGTH = 200;
 var RESEND_WAIT_MS = 60 * 1000;
 var MAX_MAILS_PER_EMAIL = 5; // cada 24 horas, lo que dura un PendingUser
-var DEFAULT_APP_URL = 'https://www.brew-o-matic.com.ar';
-
-var allowIp = rateLimit(20, 60 * 60 * 1000);
-
-function hashToken(token) {
-    return crypto.createHash('sha256').update(token).digest('hex');
-}
-
-/**
- * El token va despues del # para que no quede en los logs del server. La URL
- * sale de la configuracion y no del header Host, que lo maneja el cliente.
- */
-function confirmUrl(token) {
-    return (process.env.APP_URL || DEFAULT_APP_URL).replace(/\/+$/, '') + '/confirmar-cuenta/#' + token;
-}
-
-function clientIp(req) {
-    // Heroku agrega la IP real al final; lo anterior lo puede inventar el cliente
-    var forwarded = String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();
-    return forwarded || req.connection.remoteAddress;
-}
 
 /** Devuelve un mensaje de error o null. */
 function validate(data) {
     if (!data.name || data.name.length > MAX_NAME_LENGTH) {
         return 'Ingresá tu nombre (hasta ' + MAX_NAME_LENGTH + ' caracteres)';
     }
-    if (!data.email || data.email.length > MAX_EMAIL_LENGTH || !EMAIL_REGEX.test(data.email)) {
-        return 'Ingresá un email válido';
-    }
-    if (data.password.length < users.MIN_PASSWORD_LENGTH || data.password.length > MAX_PASSWORD_LENGTH) {
-        return 'La contraseña debe tener entre ' + users.MIN_PASSWORD_LENGTH + ' y ' + MAX_PASSWORD_LENGTH + ' caracteres';
-    }
-    return null;
-}
-
-function text(value) {
-    return typeof value === 'string' ? value : '';
-}
-
-function hashPassword(password) {
-    return new Promise(function(resolve, reject) {
-        passwords.hash(password, function(err, hashed) {
-            if (err) reject(err); else resolve(hashed);
-        });
-    });
+    return auth.validateEmail(data.email) || auth.validatePassword(data.password);
 }
 
 // Los mails no incluyen el nombre: lo escribe quien se registra y se podria
@@ -89,6 +46,7 @@ function confirmMail(email, url) {
 function existingAccountMail(email, hasPassword) {
     var how = hasPassword ? 'Entrá con tu email y tu contraseña, o con Google si la creaste así.' :
         'Entrá con el botón de Google.';
+    how += ' Si no te acordás la contraseña o querés crear una, usá "¿Olvidaste tu contraseña?" en la pantalla de ingreso.';
     return {
         to: email,
         subject: 'Ya tenés una cuenta en Brew-o-Matic',
@@ -110,26 +68,24 @@ async function register(req, res) {
     }
     var body = req.body || {};
     var data = {
-        name: text(body.name).trim(),
-        email: users.normalizeEmail(text(body.email)),
-        password: text(body.password)
+        name: auth.text(body.name).trim(),
+        email: users.normalizeEmail(auth.text(body.email)),
+        password: auth.text(body.password)
     };
     var invalid = validate(data);
     if (invalid) return res.status(400).send({ error: invalid });
 
-    if (!allowIp(clientIp(req))) {
-        return res.status(429).send({ error: 'Hiciste demasiados intentos. Probá de nuevo en una hora.' });
-    }
+    if (!auth.allowRequest(req)) return res.status(429).send({ error: auth.TOO_MANY_REQUESTS });
     var previous = await model.PendingUser.find({ email: data.email }).sort({ createdAt: -1 }).exec();
     if (previous.length && Date.now() - previous[0].createdAt < RESEND_WAIT_MS) {
-        return res.status(429).send({ error: 'Ya te mandamos un mail. Esperá un minuto para pedir otro.' });
+        return res.status(429).send({ error: auth.WAIT_A_MINUTE });
     }
     if (previous.length >= MAX_MAILS_PER_EMAIL) {
         return res.status(429).send({ error: 'Ya te mandamos varios mails. Revisá la carpeta de spam o probá mañana.' });
     }
 
-    var token = crypto.randomBytes(32).toString('hex');
-    var hashed = await hashPassword(data.password);
+    var token = auth.newToken();
+    var hashed = await auth.hashPassword(data.password);
     var existing = await model.User.findOne(users.emailQuery(data.email)).select('+password').exec();
     // Cada pedido tiene su propio link y contraseña: si otra persona se
     // registra con tu email, no pisa el tuyo. Si la cuenta ya existe se guarda
@@ -138,12 +94,12 @@ async function register(req, res) {
         email: data.email,
         name: data.name,
         password: hashed,
-        tokenHash: hashToken(token)
+        tokenHash: auth.hashToken(token)
     });
 
     try {
         await mailer.send(existing ? existingAccountMail(data.email, !!existing.password) :
-            confirmMail(data.email, confirmUrl(token)));
+            confirmMail(data.email, auth.pageUrl('confirmar-cuenta', token)));
     } catch (err) {
         console.log('Error enviando mail de registro:', err.message);
         await model.PendingUser.deleteOne({ _id: pending._id }).exec();
@@ -158,9 +114,9 @@ async function register(req, res) {
  * de correo, que abren los links, no activen cuentas solos.
  */
 async function confirm(req, res) {
-    var token = text(req.body && req.body.token);
+    var token = auth.text(req.body && req.body.token);
     var pending = token && await model.PendingUser.findOneAndDelete({
-        tokenHash: hashToken(token),
+        tokenHash: auth.hashToken(token),
         createdAt: { $gt: new Date(Date.now() - model.PENDING_USER_TTL_SECONDS * 1000) }
     }).select('+password').exec();
     if (!pending) {
@@ -183,19 +139,8 @@ async function confirm(req, res) {
     actions.log(user._id, 'SING_IN', 'User: ' + user.name + ' Email: ' + user.email);
 }
 
-/** Express 3 no atrapa los errores de funciones async. */
-function handleErrors(handler) {
-    return function(req, res) {
-        handler(req, res).catch(function(err) {
-            console.log('Error en el registro con email:', err);
-            if (!res.headersSent) res.status(500).send({ error: 'Hubo un problema. Intentá nuevamente.' });
-        });
-    };
-}
-
-exports.register = handleErrors(register);
-exports.confirm = handleErrors(confirm);
+exports.register = auth.handleErrors(register);
+exports.confirm = auth.handleErrors(confirm);
 
 // Expuesto para tests
 exports._validate = validate;
-exports._confirmUrl = confirmUrl;

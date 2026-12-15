@@ -1,4 +1,5 @@
 var rateLimit = require('../util/rateLimit.js');
+var auth = require('../util/authRequest.js');
 var register = require('../routes/register.js');
 
 function data(overrides) {
@@ -29,12 +30,12 @@ exports.testRejectsInvalidEmails = function(test) {
     test.done();
 };
 
-exports.testConfirmUrl = function(test) {
+exports.testPageUrl = function(test) {
     var previous = process.env.APP_URL;
     delete process.env.APP_URL;
-    test.equal(register._confirmUrl('abc'), 'https://www.brew-o-matic.com.ar/confirmar-cuenta/#abc');
+    test.equal(auth.pageUrl('confirmar-cuenta', 'abc'), 'https://www.brew-o-matic.com.ar/confirmar-cuenta/#abc');
     process.env.APP_URL = 'http://localhost:3000/';
-    test.equal(register._confirmUrl('abc'), 'http://localhost:3000/confirmar-cuenta/#abc');
+    test.equal(auth.pageUrl('confirmar-cuenta', 'abc'), 'http://localhost:3000/confirmar-cuenta/#abc');
     if (previous === undefined) delete process.env.APP_URL; else process.env.APP_URL = previous;
     test.done();
 };

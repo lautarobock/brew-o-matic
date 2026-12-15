@@ -71,6 +71,7 @@ function min() {
         "public/js/user/SettingsCtrl.js",
         "public/js/user/RegisterCtrl.js",
         "public/js/user/SignupCtrl.js",
+        "public/js/user/ForgotCtrl.js",
         "public/js/water/water.js",
         "public/js/env.js",
         "public/js/ObjTree.js",

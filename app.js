@@ -6,6 +6,7 @@ var express = require('express');
 //var routes = require('./routes');
 var user = require('./routes/user');
 var register = require('./routes/register');
+var passwordReset = require('./routes/passwordReset');
 var mailer = require('./util/mailer.js');
 var googleAuth = require('./util/googleAuth.js');
 var model = require('./domain/model.js');
@@ -102,9 +103,9 @@ app.get('/socket.io', function(req, res, next) {
 // (permite usar otro client id en local/stage sin tocar codigo).
 app.get('/js/google-config.js', function(req, res) {
     res.type('application/javascript');
-    // "Crear cuenta" se muestra solo si el server puede mandar mails
+    // "Crear cuenta" y "Olvidé mi contraseña" se muestran solo si el server puede mandar mails
     res.send('window.BOM_GOOGLE_CLIENT_ID = ' + JSON.stringify(googleAuth.clientId()) + ';\n' +
-        'window.BOM_EMAIL_SIGNUP = ' + mailer.isConfigured() + ';');
+        'window.BOM_MAIL_ENABLED = ' + mailer.isConfigured() + ';');
 });
 app.get('/user/accessCode/:accessCode', user.getByAccessCode);
 app.get('/user/google_:google_id', user.getByGoogleId);
@@ -119,6 +120,8 @@ app.post('/user/login_password',user.loginPassword);
 app.post('/user/login_google',user.loginGoogle);
 app.post('/user/register',register.register);
 app.post('/user/confirm',register.confirm);
+app.post('/user/forgot_password',passwordReset.forgot);
+app.post('/user/reset_password',passwordReset.reset);
 app.get('/stats/last', filter, stats.lastActions);
 app.get('/stats',filter,stats.all);
 app.get('/recipe/export/:id',filter,recipe.exportRecipe);

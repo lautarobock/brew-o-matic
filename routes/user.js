@@ -7,7 +7,6 @@ var mongoose = require('mongoose');
 var Arrays = require("../public/js/util/util.js").Arrays;
 
 var MIN_PASSWORD_LENGTH = 6;
-exports.MIN_PASSWORD_LENGTH = MIN_PASSWORD_LENGTH;
 
 function toClientUser(user) {
     if (!user) return user;
