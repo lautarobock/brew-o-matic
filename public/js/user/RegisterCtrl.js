@@ -13,7 +13,11 @@
         var MIN_LENGTH = 6;
 
         $scope.minLength = MIN_LENGTH;
-        $scope.form = { password: '', confirm: '' };
+        var EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        // Si entro desde la app mobile puede no tener email: se lo pedimos.
+        $scope.needsEmail = !$rootScope.user.email;
+        $scope.form = { email: '', password: '', confirm: '' };
         $scope.saving = false;
         $scope.error = '';
 
@@ -21,8 +25,13 @@
             return $scope.form.password === $scope.form.confirm;
         };
 
+        $scope.emailValid = function() {
+            return !$scope.needsEmail || EMAIL_REGEX.test($scope.form.email || '');
+        };
+
         $scope.canSubmit = function() {
             return !$scope.saving &&
+                $scope.emailValid() &&
                 $scope.form.password.length >= MIN_LENGTH &&
                 $scope.passwordsMatch();
         };
@@ -32,7 +41,10 @@
             $scope.saving = true;
             $scope.error = '';
 
-            User.updatePassword({ password: $scope.form.password }, function(user) {
+            var data = { password: $scope.form.password };
+            if ($scope.needsEmail) data.email = $scope.form.email;
+
+            User.updatePassword(data, function(user) {
                 $scope.saving = false;
                 $rootScope.user = user;
                 localStorage.setItem('bomuser', JSON.stringify(user));

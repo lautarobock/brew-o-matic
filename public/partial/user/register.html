@@ -13,9 +13,16 @@
             </div>
 
             <form name="registerForm" ng-submit="submit()" novalidate>
-                <div class="form-group">
+                <div class="form-group" ng-if="!needsEmail">
                     <label>Email</label>
                     <p class="form-control-static bom-auth-email">{{user.email}}</p>
+                </div>
+
+                <div class="form-group" ng-if="needsEmail" ng-class="{'has-error': form.email && !emailValid()}">
+                    <label for="registerEmail">Email</label>
+                    <input type="email" class="form-control input-lg" id="registerEmail"
+                           ng-model="form.email" autocomplete="email" placeholder="tu@email.com" />
+                    <span class="help-block">Lo vas a usar para entrar con tu contraseña.</span>
                 </div>
 
                 <div class="form-group">

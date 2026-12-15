@@ -122,8 +122,17 @@ exports.updateSettings = function(req,res) {
     });
 };
 
+var EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * PUT /user/password  { password, email? }
+ * Crea o cambia la contraseña del usuario logueado. Si el usuario todavia
+ * no tiene email (por ej. entro desde la app mobile, que no lo envia), lo
+ * toma del body: sin email no podria volver a entrar con contraseña.
+ */
 exports.updatePassword = function(req,res) {
     var password = req.body && req.body.password;
+    var email = normalizeEmail(req.body && req.body.email);
     if (!password || typeof password !== 'string') {
         res.status(400).send({ error: 'La contraseña es obligatoria' });
         return;
@@ -137,22 +146,47 @@ exports.updatePassword = function(req,res) {
             res.status(404).send({ error: 'User not found' });
             return;
         }
-        passwords.hash(password, function(hashErr, hashed) {
-            if (hashErr) {
-                res.status(500).send({ error: hashErr });
+        resolveEmail(user, email, function(status, error) {
+            if (error) {
+                res.status(status).send({ error: error });
                 return;
             }
-            user.password = hashed;
-            user.save(function(saveErr, resp) {
-                if (saveErr) {
-                    res.status(500).send({ error: saveErr });
+            passwords.hash(password, function(hashErr, hashed) {
+                if (hashErr) {
+                    res.status(500).send({ error: hashErr });
                     return;
                 }
-                res.send(toClientUser(resp));
+                user.password = hashed;
+                user.save(function(saveErr, resp) {
+                    if (saveErr) {
+                        res.status(500).send({ error: saveErr });
+                        return;
+                    }
+                    res.send(toClientUser(resp));
+                });
             });
         });
     });
 };
+
+/**
+ * Completa el email del usuario si no lo tiene. Nunca pisa uno existente.
+ * cb(status, error) con error null si esta todo bien.
+ */
+function resolveEmail(user, email, cb) {
+    if (user.email) return cb(200, null);
+    if (!email || !EMAIL_REGEX.test(email)) {
+        return cb(400, 'Necesitamos un email válido para que puedas volver a entrar');
+    }
+    model.User.findOne(emailQuery(email)).exec(function(err, other) {
+        if (err) return cb(500, err);
+        if (other && String(other._id) !== String(user._id)) {
+            return cb(409, 'Ese email ya está registrado en otra cuenta');
+        }
+        user.email = email;
+        cb(200, null);
+    });
+}
 
 exports.get = function(req, res) {
     model.User.findOne({_id: req.params.id}, 'name',
