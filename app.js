@@ -5,6 +5,7 @@
 var express = require('express');
 //var routes = require('./routes');
 var user = require('./routes/user');
+var googleAuth = require('./util/googleAuth.js');
 var model = require('./domain/model.js');
 var notifications = require('./util/notifications.js');
 var http = require('http');
@@ -70,15 +71,9 @@ function filter (req,res,next){
         console.log("sigue");
         next();
     } else if ( req.query.google_id ) {
-        model.User.findOne({'google_id':req.query.google_id}).exec(function(err,user) {
-            //console.log(user);
-            if (user) {
-                var s = req.session;
-                console.log("Set User_Id in session: " + user._id);
-                //console.log(req);
-                s.user_id = user._id;
-                s.user_name = user.name;
-                s.user_isAdmin = user.isAdmin;
+        model.User.findOne({'google_id':req.query.google_id}).exec(function(err,found) {
+            if (found) {
+                user.startSession(req, found);
                 next();
             } else {
                 console.log("null");
@@ -101,6 +96,12 @@ var stats = require("./routes/stats.js");
 app.get('/socket.io', function(req, res, next) {
     res.status(204).send();
 });
+// Config publica para el front: el client id de Google sale de GOOGLE_CLIENT_ID
+// (permite usar otro client id en local/stage sin tocar codigo).
+app.get('/js/google-config.js', function(req, res) {
+    res.type('application/javascript');
+    res.send('window.BOM_GOOGLE_CLIENT_ID = ' + JSON.stringify(googleAuth.clientId()) + ';');
+});
 app.get('/user/accessCode/:accessCode', user.getByAccessCode);
 app.get('/user/google_:google_id', user.getByGoogleId);
 app.post('/user', user.add);
@@ -111,6 +112,7 @@ app.get('/user',filter,data.User.findAll);
 app.put('/user/settings',filter,user.updateSettings);
 app.put('/user/password',filter,user.updatePassword);
 app.post('/user/login_password',user.loginPassword);
+app.post('/user/login_google',user.loginGoogle);
 app.get('/stats/last', filter, stats.lastActions);
 app.get('/stats',filter,stats.all);
 app.get('/recipe/export/:id',filter,recipe.exportRecipe);

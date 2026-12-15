@@ -5,10 +5,6 @@
         <link rel='stylesheet' href='/css/style.css' />
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-        <!-- <script src="https://apis.google.com/js/client:plusone.js"></script> -->
-        <!-- <script src="https://apis.google.com/js/platform.js"></script> -->
-        <!-- <script src="https://apis.google.com/js/platform.js" async defer></script> -->
-
         <link rel="canonical" href="//brew-o-matic.eu01.aws.af.cm" />
         <!-- <link rel="stylesheet" href="//netdna.bootstrapcdn.com/bootstrap/3.0.3/css/bootstrap.min.css"> -->
         <link rel='stylesheet' href='bower_components/bootstrap/css/bootstrap.min.css' />
@@ -16,6 +12,7 @@
         <!-- <link rel="stylesheet" href="//netdna.bootstrapcdn.com/bootstrap/3.1.1/css/bootstrap-theme.min.css"> -->
         <link rel="stylesheet" href="//maxcdn.bootstrapcdn.com/font-awesome/4.3.0/css/font-awesome.min.css">
         <link rel='stylesheet' href='/css/media_query.css' />
+        <link rel='stylesheet' href='/css/auth.css' />
         
         <script src="//code.jquery.com/jquery.js"></script>
         <script src="//netdna.bootstrapcdn.com/bootstrap/3.1.1/js/bootstrap.min.js"></script>
@@ -40,6 +37,7 @@
         <script src="js/lib/angular-chart/angular-chart.min.js"></script>
 
         <script src="js/all.js"></script>
+        <script src="js/google-config.js"></script>
 
   </head>
   <body ng-controller="MainController" id="MainController">
@@ -89,31 +87,43 @@
     <div >
         <!-- Content -->
         <div class="container" ng-hide="user">
-            <div class="jumbotron" >
-                <div class="container">
-                    <h1>Bienvenido!</h1>
-                    <p>
-                        Para poder comenzar a crear recetas debes primero loguearte, para esto necesitas una cuenta de Google/Gmail/Google+. 
-                        Esta opcion se dejara de tener en breve, por favor crear una contraseña para futuros accesos.
-                    </p>
-                    <p>
-                        Para acceder con gmail solo tienes que hacer click aqui
-                        <button type="button" class="btn btn-danger" id="login" >Acceder</button>
-                    </p>
-                    <hr/>
-                    <p style="margin-top: 20px; border-top: 1px solid #ccc; padding-top: 20px;">
-                        Para acceder con una contraseña, completa el formulario:
-                        <form id="passwordForm" ng-submit="loginPassword()">
-                            <input type="email" id="email" placeholder="Email" ng-model="email" />
-                            <input type="password" id="password" placeholder="Contraseña" ng-model="password" />
-                            <button type="submit" class="btn btn-danger" id="loginPassword" >Login</button>
+            <div class="bom-auth">
+                <div class="bom-auth-intro">
+                    <h1>¡Bienvenido a Brew-o-Matic!</h1>
+                    <p class="lead">Diseñá tus recetas, seguí tus cocciones y compartí con la comunidad cervecera.</p>
+                </div>
+
+                <div class="panel panel-default bom-auth-card">
+                    <div class="panel-body">
+                        <div class="alert alert-danger" ng-show="loginError">{{loginError}}</div>
+
+                        <h4>Ingresá con tu email</h4>
+                        <form id="passwordForm" name="passwordForm" ng-submit="loginPassword()" novalidate>
+                            <div class="form-group">
+                                <label class="sr-only" for="email">Email</label>
+                                <input type="email" class="form-control input-lg" id="email" placeholder="Email" ng-model="email" autocomplete="email" required />
+                            </div>
+                            <div class="form-group">
+                                <label class="sr-only" for="password">Contraseña</label>
+                                <input type="password" class="form-control input-lg" id="password" placeholder="Contraseña" ng-model="password" autocomplete="current-password" required />
+                            </div>
+                            <button type="submit" class="btn btn-danger btn-lg btn-block" id="loginPassword">Ingresar</button>
                         </form>
-                    </p>
-                    <!-- <p>Si no tienes una cuenta puedes crearla desde <a target="_blank" href="https://accounts.google.com/SignUp?service=mail">aqui</a></p> -->
+
+                        <div class="bom-auth-divider"><span>o</span></div>
+
+                        <div id="googleButton" class="bom-auth-google"></div>
+                        <p class="help-block text-center bom-auth-note">
+                            ¿Es tu primera vez o todavía no tenés contraseña? Entrá con Google y la creás en un paso.
+                        </p>
+                    </div>
                 </div>
             </div>
         </div>
-        <div class="container" ng-show="user">
+        <div class="container" ng-if="user && !user.hasPassword">
+            <div ng-include="'partial/user/register.html'"></div>
+        </div>
+        <div class="container" ng-show="user && user.hasPassword">
             <div ng-view></div>
             <!-- <span style="backgroud:red">
                 <script async src="//pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"></script>
@@ -204,31 +214,20 @@
         Chart.defaults.global.colors = ['#FF0000','#0000FF','#00FF00'];
         (function() {
             var po = document.createElement('script'); po.type = 'text/javascript'; po.async = true;
-            po.src = 'https://apis.google.com/js/platform.js?onload=onLoadSuccess';
+            po.src = 'https://accounts.google.com/gsi/client';
+            po.onload = onLoadSuccess;
             var s = document.getElementsByTagName('script')[0]; s.parentNode.insertBefore(po, s);
         })();
 
-        // var additionalParams = {
-        //       'callback': cb,
-        //       'clientid': "819410194566.apps.googleusercontent.com",
-        //       'cookiepolicy': "single_host_origin",
-        //       'scope': "https://www.googleapis.com/auth/plus.login https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile",
-        //       'requestvisibleactions': "//schemas.google.com/AddActivity",
-        //       approvalprompt: 'auto'
-        // };
+        // Lo define /js/google-config.js a partir de GOOGLE_CLIENT_ID del server
+        var google_client_id = window.BOM_GOOGLE_CLIENT_ID;
 
-        var google_client_id = '819410194566.apps.googleusercontent.com';
-        var google_scope = ['https://www.googleapis.com/auth/plus.login', 'https://www.googleapis.com/auth/userinfo.email', 'https://www.googleapis.com/auth/userinfo.profile'];
-
-        // function googleSignIn() {
-        //     gapi.auth2.authorize({
-        //         client_id: google_client_id,
-        //         scope: google_scope,
-        //         immediate:false
-        //     },
-        //     cb);
-        // }
-
+        /**
+         * Arranque del login. Orden de prioridad:
+         *  1. Usuario guardado en localStorage (sesion previa).
+         *  2. googleId en la URL: viene del iframe de la app mobile.
+         *  3. Boton "Continuar con Google" (Google Identity Services).
+         */
         function onLoadSuccess() {
             var bomuserStr = localStorage.getItem('bomuser');
             if (bomuserStr) {
@@ -240,69 +239,37 @@
                 }
                 setBomuser(bomuser);
             } else if ( getParameterByName('googleId') ) {
-                //viene del iframe en mobile
                 cb({
                     googleId: getParameterByName('googleId'),
-                    name: getParameterByName('name')
+                    name: getParameterByName('name'),
+                    email: getParameterByName('email')
                 });
             } else {
-                gapi.load('auth2', function(){
-                    // Retrieve the singleton for the GoogleAuth library and set up the client.
-                    auth2 = gapi.auth2.init({
-                        client_id: google_client_id,
-                        // cookiepolicy: 'single_host_origin',
-                        // Request scopes in addition to 'profile' and 'email'
-                        //scope: 'additional_scope'
-                    });
-                    // gapi.auth2
-                    // attachSignin(document.getElementById(''));
-                    auth2.attachClickHandler('login', {}, onSuccess, onFailure);
-                    auth2.isSignedIn.listen(function(val) {
-                        console.log('Signin state changed to ', val);
-                        if (val) {
-                            console.log(auth2.currentUser.get().getBasicProfile());
-                            onSuccess(auth2.currentUser.get());
-                            
-                            // auth2.signIn();
-                        }
-                    });
-                    
-                    // if (auth2.isSignedIn.get() == true) {
-                        // auth2.signIn();
-                    // }
-                    // gapi.auth2.authorize({
-                    //     client_id: google_client_id,
-                    //     scope: google_scope,
-                    //     immediate:true
-                    // },cb);
-                });
-                
+                initGoogleButton();
             }
         }
 
-        /**
-         * Handle successful sign-ins.
-         */
-        var onSuccess = function(user) {
-            console.log('Signed in as ' + JSON.stringify(user.getBasicProfile()));
-            console.log('Signed in as ' + user.getBasicProfile().getName());
-            console.log('Signed in as ' + user.getBasicProfile().getEmail());
-            console.log('Signed in as ' + user.getId());
-            // $scope.$emit('g+login', authResult)
-            cb({
-                googleId: user.getId(),
-                name: user.getBasicProfile().getName(),
-                email: user.getBasicProfile().getEmail(),
-                // email: auth2.currentUser.get().getBasicProfile().getEmail()
+        function initGoogleButton() {
+            if (!window.google || !google.accounts || !google.accounts.id) {
+                cb({ error: 'No se pudo cargar el acceso con Google. Probá recargar la página.' });
+                return;
+            }
+            google.accounts.id.initialize({
+                client_id: google_client_id,
+                // El credential (ID token) se valida en el backend: POST /user/login_google
+                callback: function(response) {
+                    cb({ credential: response.credential });
+                }
             });
-        };
-
-        /**
-         * Handle sign-in failures.
-         */
-        var onFailure = function(error) {
-            console.log(error);
-        };
+            google.accounts.id.renderButton(document.getElementById('googleButton'), {
+                theme: 'outline',
+                size: 'large',
+                text: 'continue_with',
+                shape: 'pill',
+                locale: 'es',
+                width: 300
+            });
+        }
 
         function setBomuser(user) {
             setTimeout(function() {

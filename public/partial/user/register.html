@@ -1,0 +1,55 @@
+<div class="bom-auth" ng-controller="RegisterCtrl">
+    <div class="bom-auth-intro">
+        <h1>¡Ya casi estás, {{user.name}}!</h1>
+        <p class="lead">Creá una contraseña para terminar tu registro.</p>
+    </div>
+
+    <div class="panel panel-default bom-auth-card">
+        <div class="panel-body">
+            <div class="bom-auth-info">
+                <i class="fa fa-info-circle"></i>
+                Pronto el acceso con Google va a dejar de estar disponible.
+                Con tu email y esta contraseña vas a poder seguir entrando a tus recetas.
+            </div>
+
+            <form name="registerForm" ng-submit="submit()" novalidate>
+                <div class="form-group" ng-if="!needsEmail">
+                    <label>Email</label>
+                    <p class="form-control-static bom-auth-email">{{user.email}}</p>
+                </div>
+
+                <div class="form-group" ng-if="needsEmail" ng-class="{'has-error': form.email && !emailValid()}">
+                    <label for="registerEmail">Email</label>
+                    <input type="email" class="form-control input-lg" id="registerEmail"
+                           ng-model="form.email" autocomplete="email" placeholder="tu@email.com" />
+                    <span class="help-block">Lo vas a usar para entrar con tu contraseña.</span>
+                </div>
+
+                <div class="form-group">
+                    <label for="registerPassword">Contraseña</label>
+                    <input type="password" class="form-control input-lg" id="registerPassword"
+                           ng-model="form.password" autocomplete="new-password"
+                           placeholder="Mínimo {{minLength}} caracteres" autofocus />
+                </div>
+
+                <div class="form-group" ng-class="{'has-error': form.confirm && !passwordsMatch()}">
+                    <label for="registerConfirm">Repetí la contraseña</label>
+                    <input type="password" class="form-control input-lg" id="registerConfirm"
+                           ng-model="form.confirm" autocomplete="new-password" />
+                    <span class="help-block" ng-show="form.confirm && !passwordsMatch()">Las contraseñas no coinciden.</span>
+                </div>
+
+                <div class="alert alert-danger" ng-show="error">{{error}}</div>
+
+                <button type="submit" class="btn btn-danger btn-lg btn-block" ng-disabled="!canSubmit()">
+                    <span ng-hide="saving">Crear contraseña y entrar</span>
+                    <span ng-show="saving"><i class="fa fa-spinner fa-spin"></i> Guardando...</span>
+                </button>
+            </form>
+
+            <p class="text-center bom-auth-note">
+                ¿No sos {{user.name}}? <a href="" ng-click="logout()">Salir</a>
+            </p>
+        </div>
+    </div>
+</div>

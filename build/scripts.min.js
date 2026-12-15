@@ -215,20 +215,16 @@
         };
 
         $scope.loginPassword = function() {
-            console.log('loginPassword', $scope.email, $scope.password);
             User.loginPassword({email: $scope.email, password: $scope.password}, function(user) {
                 $rootScope.loginSuccess = true;
-                $scope.loginError = '';
+                $rootScope.loginError = '';
                 $rootScope.user = user;
                 localStorage.setItem('bomuser', JSON.stringify(user));
-                // $rootScope.$apply();
-                console.log(user);
-            }, function() {
+            }, function(response) {
                 $rootScope.loginSuccess = false;
-                $scope.loginError = 'Error al iniciar sesión';
-                // $rootScope.$apply();
+                $rootScope.loginError = (response && response.data && response.data.error) || 'Error al iniciar sesión';
             });
-        }
+        };
     });
 
 
@@ -3822,83 +3818,53 @@
             CalculatorPopup.open();
         };
 
+        /**
+         * Punto unico de entrada luego de cualquier login (Google, password,
+         * app mobile). Persiste el usuario para que un F5 no vuelva a pedir
+         * login. Si todavia no tiene contraseña, index.html muestra la
+         * pantalla de registro (RegisterCtrl) en lugar de la app.
+         */
         function afterLogin(user) {
-            if (!user.hasPassword) {
-                alert('Proximamente se dejara de tener la opcion de login con google, por favor crear una constraseña para futuros accesos');
-                var password = prompt('Ingresar contraseña');
-                if (password) {
-                    user.password = password;
-                    User.updatePassword(user, function() {
-                        delete user.password;
-                        user.hasPassword = true;
-                        $rootScope.loginSuccess = true;
-                        $rootScope.user = user;
-                        console.log(user);
-                    });
-                } else {
-                    afterLogin(user);
-                }
-            } else {
-                $rootScope.loginSuccess = true;
-                $rootScope.user = user;
-                console.log(user);
-            }
+            $rootScope.loginSuccess = true;
+            $rootScope.loginError = '';
+            $rootScope.user = user;
+            localStorage.setItem('bomuser', JSON.stringify(user));
+        }
+
+        function loginFailed(message) {
+            $rootScope.loginSuccess = true;
+            $rootScope.loginError = message;
+        }
+
+        function errorMessage(response, fallback) {
+            return (response && response.data && response.data.error) || fallback;
         }
 
         $scope.$on('g+login',function(event,authResult) {
-            if ( authResult == null ) {
-                $rootScope.loginSuccess = true;
-                $scope.loginError = '';
-                $rootScope.$apply();
-            } else if ( authResult['access_token']) {
-              // Autorizado correctamente
-              // Oculta el botón de inicio de sesión ahora que el usuario está autorizado, por ejemplo:
-              //Guardo el token
-              gapi.auth.setToken(authResult);
-              
-              //Pido los datos del usuario
-              gapi.client.load('oauth2', 'v2', function() {
-                var request = gapi.client.oauth2.userinfo.get();
-                
-                request.execute(function (obj){
-                    User.getByGoogleId({
-                        id:obj.id,
-                        name: obj.name,
-                        email: obj.email
-                    }, afterLogin);
-                    
+            if ( authResult && authResult.credential ) {
+                // Google Identity Services: el backend valida el token con Google
+                User.loginGoogle({ credential: authResult.credential }, afterLogin, function(response) {
+                    loginFailed(errorMessage(response, 'No pudimos iniciar sesión con Google'));
                 });
-              });
-            } else if ( authResult.googleId ) {
-                //En este caso viene de login interno de la app mobile (en un iframe)
+            } else if ( authResult && authResult.googleId ) {
+                // Login interno de la app mobile (en un iframe)
                 User.getByGoogleId({
                     id: authResult.googleId,
                     name: authResult.name,
                     email: authResult.email
-                }, afterLogin);
-            } else if ( authResult['error'] == "immediate_failed") {
-                $rootScope.loginSuccess = true;
-                $scope.loginError = '';
+                }, afterLogin, function(response) {
+                    loginFailed(errorMessage(response, 'No pudimos iniciar sesión'));
+                });
+            } else if ( authResult && authResult.error ) {
+                console.log('There was an error: ' + authResult.error);
+                loginFailed(authResult.error);
                 $rootScope.$apply();
-            } else if ( authResult['error'] ) {
-                $rootScope.loginSuccess = true;
-                $scope.loginError = authResult['error'];
-                $scope.$apply();
-                $rootScope.$apply();
-                console.log('There was an error: ' + authResult['error']);
             } else {
                 $rootScope.loginSuccess = true;
-                $scope.loginError = JSON.stringify(authResult);
-                $scope.$apply();
                 $rootScope.$apply();
-                console.log('Error inesperado');
             }
         });
 
-        $scope.googleSignIn = function() {
-            googleSignIn();
-        };
-        
         notificationData.listener = function() {
             $scope.notificationClass = '';
             $scope.notificationCount = 0;
@@ -5997,7 +5963,8 @@
             //findStats: {method: 'GET', params: {type:'stats'}},
             updateSettings: {method: 'PUT', params: {type:'settings'}},
             updatePassword: {method: 'PUT', params: {type:'password'}},
-            loginPassword: {method: 'POST', params: {type:'login_password'}}
+            loginPassword: {method: 'POST', params: {type:'login_password'}},
+            loginGoogle: {method: 'POST', params: {type:'login_google'}}
         });
     });
 
@@ -7666,6 +7633,71 @@ data.factory('State', function() {
         $scope.changeTab = function(tab) {
             $scope.selectedTab=tab;
             $scope.$parent.notifications = [];
+        };
+    });
+
+})();
+
+(function() {
+
+    var login = angular.module('login');
+
+    /**
+     * Pantalla "Completá tu registro": se muestra luego de entrar con Google
+     * cuando el usuario todavia no tiene contraseña. Reemplaza al viejo
+     * alert()/prompt(). La contraseña permite seguir entrando cuando se
+     * retire el login con Google.
+     */
+    login.controller('RegisterCtrl', function($scope, $rootScope, User) {
+
+        var MIN_LENGTH = 6;
+
+        $scope.minLength = MIN_LENGTH;
+        var EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        // Si entro desde la app mobile puede no tener email: se lo pedimos.
+        $scope.needsEmail = !$rootScope.user.email;
+        $scope.form = { email: '', password: '', confirm: '' };
+        $scope.saving = false;
+        $scope.error = '';
+
+        $scope.passwordsMatch = function() {
+            return $scope.form.password === $scope.form.confirm;
+        };
+
+        $scope.emailValid = function() {
+            return !$scope.needsEmail || EMAIL_REGEX.test($scope.form.email || '');
+        };
+
+        $scope.canSubmit = function() {
+            return !$scope.saving &&
+                $scope.emailValid() &&
+                $scope.form.password.length >= MIN_LENGTH &&
+                $scope.passwordsMatch();
+        };
+
+        $scope.submit = function() {
+            if (!$scope.canSubmit()) return;
+            $scope.saving = true;
+            $scope.error = '';
+
+            var data = { password: $scope.form.password };
+            if ($scope.needsEmail) data.email = $scope.form.email;
+
+            User.updatePassword(data, function(user) {
+                $scope.saving = false;
+                $rootScope.user = user;
+                localStorage.setItem('bomuser', JSON.stringify(user));
+            }, function(response) {
+                $scope.saving = false;
+                $scope.error = (response && response.data && response.data.error) ||
+                    'No pudimos guardar tu contraseña. Intentá nuevamente.';
+            });
+        };
+
+        $scope.logout = function() {
+            localStorage.removeItem('bomuser');
+            window.location.reload();
         };
     });
 
