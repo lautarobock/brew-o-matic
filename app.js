@@ -70,15 +70,9 @@ function filter (req,res,next){
         console.log("sigue");
         next();
     } else if ( req.query.google_id ) {
-        model.User.findOne({'google_id':req.query.google_id}).exec(function(err,user) {
-            //console.log(user);
-            if (user) {
-                var s = req.session;
-                console.log("Set User_Id in session: " + user._id);
-                //console.log(req);
-                s.user_id = user._id;
-                s.user_name = user.name;
-                s.user_isAdmin = user.isAdmin;
+        model.User.findOne({'google_id':req.query.google_id}).exec(function(err,found) {
+            if (found) {
+                user.startSession(req, found);
                 next();
             } else {
                 console.log("null");
@@ -111,6 +105,7 @@ app.get('/user',filter,data.User.findAll);
 app.put('/user/settings',filter,user.updateSettings);
 app.put('/user/password',filter,user.updatePassword);
 app.post('/user/login_password',user.loginPassword);
+app.post('/user/login_google',user.loginGoogle);
 app.get('/stats/last', filter, stats.lastActions);
 app.get('/stats',filter,stats.all);
 app.get('/recipe/export/:id',filter,recipe.exportRecipe);

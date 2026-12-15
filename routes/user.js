@@ -2,8 +2,11 @@ var notifications = require('../util/notifications.js');
 var model = require('../domain/model.js');
 var actions = require('./actions.js');
 var passwords = require('../util/password.js');
+var googleAuth = require('../util/googleAuth.js');
 var mongoose = require('mongoose');
 var Arrays = require("../public/js/util/util.js").Arrays;
+
+var MIN_PASSWORD_LENGTH = 6;
 
 function toClientUser(user) {
     if (!user) return user;
@@ -12,6 +15,42 @@ function toClientUser(user) {
     delete obj.password;
     return obj;
 }
+
+/**
+ * Deja al usuario logueado en la sesion del server.
+ * Unico lugar donde se escribe la sesion (login Google, password y filtro).
+ */
+function startSession(req, user) {
+    var s = req.session;
+    console.log("Set User_Id in session: " + user._id);
+    s.user_id = user._id;
+    s.user_name = user.name;
+    s.user_isAdmin = user.isAdmin;
+}
+
+/**
+ * Actualiza los datos de "ultimo acceso" del usuario (no guarda).
+ */
+function touchLogin(user, email) {
+    user.lastLogin = new Date();
+    user.singInDate = user.singInDate || user.lastLogin;
+    user.accessCode = user.accessCode || code();
+    user.email = user.email || email;
+}
+
+function normalizeEmail(email) {
+    return typeof email === 'string' ? email.trim().toLowerCase() : email;
+}
+
+/**
+ * Filtro Mongo que matchea el email sin importar mayusculas/minusculas
+ * (hay usuarios historicos guardados con mayusculas).
+ */
+function emailQuery(email) {
+    var escaped = email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return { email: new RegExp('^' + escaped + '$', 'i') };
+}
+
 /*
  * GET users listing.
  */
@@ -84,8 +123,13 @@ exports.updateSettings = function(req,res) {
 };
 
 exports.updatePassword = function(req,res) {
-    if (!req.body || !req.body.password) {
-        res.status(400).send({ error: 'Password requerida' });
+    var password = req.body && req.body.password;
+    if (!password || typeof password !== 'string') {
+        res.status(400).send({ error: 'La contraseña es obligatoria' });
+        return;
+    }
+    if (password.length < MIN_PASSWORD_LENGTH) {
+        res.status(400).send({ error: 'La contraseña debe tener al menos ' + MIN_PASSWORD_LENGTH + ' caracteres' });
         return;
     }
     model.User.findOne({_id: req.session.user_id}).select('+password').exec(function(err, user) {
@@ -93,7 +137,7 @@ exports.updatePassword = function(req,res) {
             res.status(404).send({ error: 'User not found' });
             return;
         }
-        passwords.hash(req.body.password, function(hashErr, hashed) {
+        passwords.hash(password, function(hashErr, hashed) {
             if (hashErr) {
                 res.status(500).send({ error: hashErr });
                 return;
@@ -121,92 +165,136 @@ exports.get = function(req, res) {
     });
 };
 
+/**
+ * Login legado por google_id (lo sigue usando la app mobile via iframe).
+ * Para la web usar POST /user/login_google, que valida el token con Google.
+ */
 exports.getByGoogleId = function(req, res){
-    //console.log('getByGoogleId with id: ' + req.params.google_id);
     model.User.findOne({'google_id':req.params.google_id}).select('+password').exec(function(err,user) {
-        //console.log(user);
+        if (err) {
+            res.status(500).send({ error: err });
+            return;
+        }
         if (user) {
-            var s = req.session;
-            console.log("Set User_Id in session: " + user._id);
-            s.user_id = user._id;
-            s.user_name = user.name;
-            s.user_isAdmin = user.isAdmin;
-
-            user.lastLogin = new Date();
-            user.singInDate = user.singInDate || user.lastLogin;
-            user.accessCode = user.accessCode || code();
-            user.email = user.email || req.query.email;
-
+            startSession(req, user);
+            touchLogin(user, req.query.email);
             user.save();
             res.send(toClientUser(user));
             actions.log(req.session.user_id, "LOG_IN","User: " + req.query.name + " Email: " + req.query.email);
         } else {
             var newUser = buildNewUser(req.params.google_id,req.query.name);
-            newUser.email = newUser.email || req.query.email;
+            newUser.email = req.query.email;
             model.User.create(newUser,function(err,newuser) {
+                if (err) {
+                    res.status(500).send({ error: err });
+                    return;
+                }
+                // Antes no se abria sesion para usuarios nuevos y el
+                // siguiente request (crear password) fallaba con 500.
+                startSession(req, newuser);
                 res.send(toClientUser(newuser));
+                actions.log(newuser._id, "SING_IN","User: " + req.query.name + " Email: " + req.query.email);
             });
-            actions.log(req.session.user_id, "SING_IN","User: " + req.query.name + " Email: " + req.query.email);
         }
+    });
+};
 
+/**
+ * POST /user/login_google  { credential: <ID token de Google Identity Services> }
+ * Valida el token con Google, busca o crea el usuario y abre sesion.
+ */
+exports.loginGoogle = function(req, res) {
+    var credential = req.body && req.body.credential;
+    googleAuth.verifyIdToken(credential, function(verifyErr, profile) {
+        if (verifyErr) {
+            console.log("Google login rechazado:", verifyErr.message);
+            res.status(401).send({ error: 'No pudimos validar tu cuenta de Google. Intentá nuevamente.' });
+            return;
+        }
+        var email = profile.emailVerified ? normalizeEmail(profile.email) : undefined;
+
+        model.User.findOne({ google_id: profile.googleId }).select('+password').exec(function(err, user) {
+            if (err) {
+                res.status(500).send({ error: err });
+                return;
+            }
+            if (user) {
+                startSession(req, user);
+                touchLogin(user, email);
+                user.save(function(saveErr) {
+                    if (saveErr) console.log("Error guardando login", saveErr);
+                });
+                res.send(toClientUser(user));
+                actions.log(user._id, "LOG_IN", "User: " + user.name + " Email: " + user.email);
+                return;
+            }
+
+            var newUser = buildNewUser(profile.googleId, profile.name);
+            newUser.email = email;
+            model.User.create(newUser, function(createErr, created) {
+                if (createErr) {
+                    res.status(500).send({ error: createErr });
+                    return;
+                }
+                startSession(req, created);
+                res.send(toClientUser(created));
+                actions.log(created._id, "SING_IN", "User: " + created.name + " Email: " + created.email);
+            });
+        });
     });
 };
 
 exports.loginPassword = function(req, res) {
-    if (!req.body || !req.body.password) {
-        res.status(404).send({ error: 'User not found or invalid credentials' });
+    var email = normalizeEmail(req.body && req.body.email);
+    var password = req.body && req.body.password;
+    var invalid = { error: 'Email o contraseña incorrectos' };
+
+    if (!email || !password) {
+        res.status(401).send(invalid);
         return;
     }
 
-    model.User.findOne({ email: req.body.email }).select('+password').exec(function(err, user) {
+    model.User.findOne(emailQuery(email)).select('+password').exec(function(err, user) {
         if (err || !user) {
-            res.status(404).send({ error: 'User not found or invalid credentials' });
+            res.status(401).send(invalid);
             return;
         }
-        passwords.verify(req.body.password, user.password, function(verifyErr, ok, legacy) {
+        passwords.verify(password, user.password, function(verifyErr, ok, legacy) {
             if (verifyErr || !ok) {
-                res.status(404).send({ error: 'User not found or invalid credentials' });
+                res.status(401).send(invalid);
                 return;
             }
 
-            var s = req.session;
-            console.log("Set User_Id in session: " + user._id);
-            s.user_id = user._id;
-            s.user_name = user.name;
-            s.user_isAdmin = user.isAdmin;
+            startSession(req, user);
+            touchLogin(user, email);
 
-            user.lastLogin = new Date();
-            user.singInDate = user.singInDate || user.lastLogin;
-            user.accessCode = user.accessCode || code();
-            user.email = user.email || req.query.email;
-
-            function sendUser() {
-                res.send(toClientUser(user));
-                actions.log(req.session.user_id, "LOG_IN","User: " + req.query.name + " Email: " + req.query.email);
+            function finish(hashed) {
+                if (hashed) user.password = hashed;
+                user.save(function(saveErr) {
+                    if (saveErr) {
+                        res.status(500).send({ error: saveErr });
+                        return;
+                    }
+                    res.send(toClientUser(user));
+                    actions.log(user._id, "LOG_IN", "User: " + user.name + " Email: " + user.email);
+                });
             }
 
             if (legacy) {
-                passwords.hash(req.body.password, function(hashErr, hashed) {
+                // Password guardada en texto plano: la migramos a hash.
+                passwords.hash(password, function(hashErr, hashed) {
                     if (hashErr) {
                         res.status(500).send({ error: hashErr });
                         return;
                     }
-                    user.password = hashed;
-                    user.save(function(saveErr) {
-                        if (saveErr) {
-                            res.status(500).send({ error: saveErr });
-                            return;
-                        }
-                        sendUser();
-                    });
+                    finish(hashed);
                 });
             } else {
-                user.save();
-                sendUser();
+                finish();
             }
         });
     });
-}
+};
 
 exports.getByAccessCode = function(req, res, next) {
     model.User.findOne({'accessCode':req.params.accessCode}, 'name accessCode google_id')
@@ -275,3 +363,5 @@ exports.removeFromFavorites = function(req,res) {
 
     });
 };
+
+exports.startSession = startSession;
