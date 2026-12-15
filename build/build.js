@@ -86,7 +86,7 @@ function min() {
 	    callback: function(err, min){
 	        console.log("err:",err);
 	        console.log("and you're done");
-	        process.exit(1);
+	        process.exit(err ? 1 : 0);
 	    }
 	});
 }
