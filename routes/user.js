@@ -6,6 +6,7 @@ var googleAuth = require('../util/googleAuth.js');
 var crypto = require('crypto');
 var mongoose = require('mongoose');
 var Arrays = require("../public/js/util/util.js").Arrays;
+var logError = require('../util/logError.js');
 
 var MIN_PASSWORD_LENGTH = 6;
 
@@ -215,7 +216,7 @@ exports.getByGoogleId = function(req, res){
         if (user) {
             startSession(req, user);
             touchLogin(user, req.query.email);
-            user.save();
+            user.save(model.SAVE_MODIFIED_ONLY).catch(logError('Error guardando login'));
             res.send(toClientUser(user));
             actions.log(req.session.user_id, "LOG_IN","User: " + req.query.name + " Email: " + req.query.email);
         } else {
@@ -399,12 +400,13 @@ exports.addToFavorites = function(req,res) {
 
             //update recipe too (async)
             model.Recipe.findOne({_id:req.body._id},function(err,recipe) {
+                if (!recipe) return; // la borraron
                 recipe.starredBy.push({
                     _id:user._id,
                     name: user.name
                 });
                 recipe.starredByCount = recipe.starredBy.length;
-                recipe.save();
+                recipe.save().catch(logError('Error guardando favoritos de la receta'));
                 actions.log(req.session.user_id, "ADD_FAVORITES","El usuario '"+user.name+"' agrego la receta '"+recipe.NAME+"' de '"+recipe.BREWER+"'. recipe_id: "+req.body._id);
                 notifications.notifyAddFavorite(recipe.owner,recipe,req.session.user_id,req.session.user_name);
             });
@@ -432,6 +434,7 @@ exports.removeFromFavorites = function(req,res) {
 
         //update recipe too (async)
         model.Recipe.findOne({_id:req.body._id},function(err,recipe) {
+            if (!recipe) return; // la borraron
             Arrays.remove(recipe.starredBy,user._id,function(userid,object){
                 if ( object._id.toString() == userid.toString()) {
                     return 0;
@@ -440,7 +443,7 @@ exports.removeFromFavorites = function(req,res) {
                 }
             });
             recipe.starredByCount = recipe.starredBy.length;
-            recipe.save();
+            recipe.save().catch(logError('Error guardando favoritos de la receta'));
             actions.log(req.session.user_id, "REMOVE_FAVORITES","El usuario '"+user.name+"' removio la receta '"+recipe.NAME+"' de '"+recipe.BREWER+"'. recipe_id: "+req.body._id);
         });
 
