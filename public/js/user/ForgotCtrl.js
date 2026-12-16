@@ -16,6 +16,7 @@
         $scope.sending = false;
         $scope.sent = false;
         $scope.resent = false;
+        $scope.notFound = false;
         $scope.error = '';
 
         $scope.canSubmit = function() {
@@ -28,6 +29,7 @@
             var resend = $scope.sent;
             $scope.sending = true;
             $scope.resent = false;
+            $scope.notFound = false;
             $scope.error = '';
 
             User.forgotPassword({ email: $scope.form.email }, function() {
@@ -36,9 +38,15 @@
                 $scope.resent = resend;
             }, function(response) {
                 $scope.sending = false;
+                $scope.notFound = !!response && response.status === 404;
                 $scope.error = (response && response.data && response.data.error) ||
                     'No pudimos enviar el mail. Intentá nuevamente.';
             });
+        };
+
+        $scope.signup = function() {
+            $scope.auth.email = $scope.form.email;
+            $scope.auth.view = 'signup';
         };
     });
 

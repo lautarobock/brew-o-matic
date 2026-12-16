@@ -160,7 +160,7 @@ exports.updatePassword = function(req,res) {
                     return;
                 }
                 user.password = hashed;
-                user.save(function(saveErr, resp) {
+                user.save(model.SAVE_MODIFIED_ONLY, function(saveErr, resp) {
                     if (saveErr) {
                         res.status(500).send({ error: saveErr });
                         return;
@@ -274,7 +274,7 @@ function findGoogleUser(googleId, email, cb) {
                 if (err || !user) return cb(err, user);
                 claimEmail(user);
                 user.linkedGoogleId = googleId;
-                user.save(function(saveErr) { cb(saveErr, user); });
+                user.save(model.SAVE_MODIFIED_ONLY, function(saveErr) { cb(saveErr, user); });
             });
         });
 }
@@ -304,7 +304,7 @@ exports.loginGoogle = function(req, res) {
             if (user) {
                 startSession(req, user);
                 touchLogin(user, email);
-                user.save(function(saveErr) {
+                user.save(model.SAVE_MODIFIED_ONLY, function(saveErr) {
                     if (saveErr) console.log("Error guardando login", saveErr);
                 });
                 res.send(toClientUser(user));
@@ -353,7 +353,7 @@ exports.loginPassword = function(req, res) {
 
             function finish(hashed) {
                 if (hashed) user.password = hashed;
-                user.save(function(saveErr) {
+                user.save(model.SAVE_MODIFIED_ONLY, function(saveErr) {
                     if (saveErr) {
                         res.status(500).send({ error: saveErr });
                         return;

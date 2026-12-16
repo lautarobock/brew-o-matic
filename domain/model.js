@@ -19,6 +19,10 @@ exports.PasswordReset = mongoose.model("PasswordReset", new Schema({
     createdAt: { type: Date, default: Date.now, expires: PASSWORD_RESET_TTL_SECONDS }
 }));
 
+// Para user.save(): hay cuentas viejas con valores mal guardados (por ej. "0,9"
+// en un numero) y sin esto no pueden ni entrar con contraseña ni cambiarla.
+exports.SAVE_MODIFIED_ONLY = { validateModifiedOnly: true };
+
 exports.User = mongoose.model("User",new Schema({
     google_id: {type: String, index: true},
     name: String,

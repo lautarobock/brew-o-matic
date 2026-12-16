@@ -237,7 +237,7 @@
     alerts.factory("alertFactory", function($rootScope) {
         var alerts = [];
         return {
-            create: function(type,text,title) {
+            create: function(type,text,title,duration) {
                 alerts = [];
                 var a = {
                     type:  type,
@@ -248,7 +248,7 @@
                 setTimeout(function() {
                     util.Arrays.remove(alerts,a);
                     $rootScope.$apply();
-                },5000)
+                },duration || 5000)
             },
             getAlerts: function() {
                 return alerts;
@@ -7722,7 +7722,8 @@ data.factory('State', function() {
         var EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
         $scope.minLength = 6;
-        $scope.form = { name: '', email: '', password: '', confirm: '' };
+        $scope.form = { name: '', email: $scope.auth.email || '', password: '', confirm: '' };
+        $scope.auth.email = '';
         $scope.sending = false;
         $scope.exists = false;
         $scope.error = '';
@@ -7760,7 +7761,7 @@ data.factory('State', function() {
                 $rootScope.loginError = '';
                 $rootScope.user = user;
                 localStorage.setItem('bomuser', JSON.stringify(user));
-                alertFactory.create('success', 'Te mandamos un mail para confirmar tu email. Si no lo ves, fijate en spam.', '¡Listo, ya tenés tu cuenta!');
+                alertFactory.create('success', 'Te mandamos un mail para confirmar tu email. Revisá la carpeta de spam: suele llegar ahí.', '¡Listo, ya tenés tu cuenta!', 15000);
             }, function(response) {
                 $scope.sending = false;
                 $scope.exists = !!response && response.status === 409;
@@ -7795,6 +7796,7 @@ data.factory('State', function() {
         $scope.sending = false;
         $scope.sent = false;
         $scope.resent = false;
+        $scope.notFound = false;
         $scope.error = '';
 
         $scope.canSubmit = function() {
@@ -7807,6 +7809,7 @@ data.factory('State', function() {
             var resend = $scope.sent;
             $scope.sending = true;
             $scope.resent = false;
+            $scope.notFound = false;
             $scope.error = '';
 
             User.forgotPassword({ email: $scope.form.email }, function() {
@@ -7815,9 +7818,15 @@ data.factory('State', function() {
                 $scope.resent = resend;
             }, function(response) {
                 $scope.sending = false;
+                $scope.notFound = !!response && response.status === 404;
                 $scope.error = (response && response.data && response.data.error) ||
                     'No pudimos enviar el mail. Intentá nuevamente.';
             });
+        };
+
+        $scope.signup = function() {
+            $scope.auth.email = $scope.form.email;
+            $scope.auth.view = 'signup';
         };
     });
 

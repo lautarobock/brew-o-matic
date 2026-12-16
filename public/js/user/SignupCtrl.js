@@ -11,7 +11,8 @@
         var EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
         $scope.minLength = 6;
-        $scope.form = { name: '', email: '', password: '', confirm: '' };
+        $scope.form = { name: '', email: $scope.auth.email || '', password: '', confirm: '' };
+        $scope.auth.email = '';
         $scope.sending = false;
         $scope.exists = false;
         $scope.error = '';
@@ -49,7 +50,7 @@
                 $rootScope.loginError = '';
                 $rootScope.user = user;
                 localStorage.setItem('bomuser', JSON.stringify(user));
-                alertFactory.create('success', 'Te mandamos un mail para confirmar tu email. Si no lo ves, fijate en spam.', '¡Listo, ya tenés tu cuenta!');
+                alertFactory.create('success', 'Te mandamos un mail para confirmar tu email. Revisá la carpeta de spam: suele llegar ahí.', '¡Listo, ya tenés tu cuenta!', 15000);
             }, function(response) {
                 $scope.sending = false;
                 $scope.exists = !!response && response.status === 409;

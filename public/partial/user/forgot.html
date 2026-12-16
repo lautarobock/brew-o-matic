@@ -9,7 +9,10 @@
                        ng-model="form.email" autocomplete="email" placeholder="tu@email.com" />
             </div>
 
-            <div class="alert alert-danger" ng-show="error">{{error}}</div>
+            <div class="alert alert-danger" ng-show="error">
+                {{error}}
+                <a href="" class="alert-link" ng-show="notFound" ng-click="signup()">Crear una cuenta</a>
+            </div>
 
             <button type="submit" class="btn btn-danger btn-lg btn-block" ng-disabled="!canSubmit()">
                 <span ng-hide="sending">Enviar link</span>
@@ -20,10 +23,13 @@
 
     <div ng-show="sent">
         <h4>Revisá tu mail</h4>
-        <p>Si hay una cuenta con el email <strong>{{form.email}}</strong>, te mandamos un link para elegir una contraseña nueva. Vence en 1 hora.</p>
-        <p>Si no lo encontrás, fijate en la carpeta de spam.</p>
+        <p>Te mandamos un link a <strong>{{form.email}}</strong> para elegir una contraseña nueva. Vence en 1 hora.</p>
+        <div class="alert alert-warning">
+            <i class="fa fa-exclamation-triangle"></i>
+            <strong>Revisá la carpeta de spam:</strong> nuestros mails suelen llegar ahí.
+        </div>
 
-        <div class="alert alert-success" ng-show="resent">Pedido enviado de nuevo.</div>
+        <div class="alert alert-success" ng-show="resent">Te lo mandamos de nuevo.</div>
         <div class="alert alert-danger" ng-show="error">{{error}}</div>
 
         <button type="button" class="btn btn-default btn-lg btn-block" ng-click="submit()" ng-disabled="sending">
