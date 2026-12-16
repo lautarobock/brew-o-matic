@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Activar tu cuenta - Brew-o-Matic</title>
+    <!-- Solo recursos propios: ver /js/auth-page.js -->
+    <link rel="stylesheet" href="/bower_components/bootstrap/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/css/auth.css">
+</head>
+<body>
+<div class="container">
+    <div class="bom-auth">
+        <div class="bom-auth-intro">
+            <h1>Brew-o-Matic</h1>
+            <p class="lead">Falta un solo paso para activar tu cuenta.</p>
+        </div>
+        <div class="panel panel-default bom-auth-card">
+            <div class="panel-body">
+                <div class="alert alert-danger" id="error" role="alert" hidden></div>
+                <form id="form" novalidate>
+                    <button type="submit" class="btn btn-danger btn-lg btn-block" id="submit">Activar mi cuenta</button>
+                </form>
+                <p class="text-center bom-auth-note"><a href="/">Ir a Brew-o-Matic</a></p>
+            </div>
+        </div>
+    </div>
+</div>
+<script src="/js/auth-page.js"></script>
+<script>
+    authPage('/user/confirm', function() { return {}; });
+</script>
+</body>
+</html>

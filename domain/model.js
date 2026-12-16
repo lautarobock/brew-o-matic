@@ -1,11 +1,34 @@
 var mongoose = require('mongoose');
 var Schema = mongoose.Schema;
 
+// Registros con email sin confirmar: Mongo los borra solo a las 24 horas
+var PENDING_USER_TTL_SECONDS = 24 * 60 * 60;
+exports.PENDING_USER_TTL_SECONDS = PENDING_USER_TTL_SECONDS;
+exports.PendingUser = mongoose.model("PendingUser", new Schema({
+    name: String,
+    email: { type: String, index: true },
+    password: { type: String, select: false },
+    tokenHash: { type: String, index: true },
+    createdAt: { type: Date, default: Date.now, expires: PENDING_USER_TTL_SECONDS }
+}));
+
+// Pedidos para recuperar la contraseña: se borran solos a la hora
+var PASSWORD_RESET_TTL_SECONDS = 60 * 60;
+exports.PASSWORD_RESET_TTL_SECONDS = PASSWORD_RESET_TTL_SECONDS;
+exports.PasswordReset = mongoose.model("PasswordReset", new Schema({
+    user_id: Schema.Types.ObjectId,
+    tokenHash: { type: String, index: true },
+    createdAt: { type: Date, default: Date.now, expires: PASSWORD_RESET_TTL_SECONDS }
+}));
 
 exports.User = mongoose.model("User",new Schema({
     google_id: {type: String, index: true},
     name: String,
     email: String,
+    // true solo si se registro con email y lo confirmo (routes/register.js)
+    emailVerified: Boolean,
+    // Cuenta de Google asociada despues a un registro con email
+    linkedGoogleId: { type: String, index: true },
     password: { type: String, select: false },
     favorites: [String],
     singInDate: Date,

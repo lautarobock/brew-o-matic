@@ -1,0 +1,38 @@
+<div ng-controller="ForgotCtrl">
+    <div ng-hide="sent">
+        <h4>Recuperá tu contraseña</h4>
+        <p>Te mandamos un link para que elijas una nueva.</p>
+        <form name="forgotForm" ng-submit="submit()" novalidate>
+            <div class="form-group">
+                <label for="forgotEmail">Email</label>
+                <input type="email" class="form-control input-lg" id="forgotEmail"
+                       ng-model="form.email" autocomplete="email" placeholder="tu@email.com" />
+            </div>
+
+            <div class="alert alert-danger" ng-show="error">{{error}}</div>
+
+            <button type="submit" class="btn btn-danger btn-lg btn-block" ng-disabled="!canSubmit()">
+                <span ng-hide="sending">Enviar link</span>
+                <span ng-show="sending"><i class="fa fa-spinner fa-spin"></i> Enviando...</span>
+            </button>
+        </form>
+    </div>
+
+    <div ng-show="sent">
+        <h4>Revisá tu mail</h4>
+        <p>Si hay una cuenta con el email <strong>{{form.email}}</strong>, te mandamos un link para elegir una contraseña nueva. Vence en 1 hora.</p>
+        <p>Si no lo encontrás, fijate en la carpeta de spam.</p>
+
+        <div class="alert alert-success" ng-show="resent">Pedido enviado de nuevo.</div>
+        <div class="alert alert-danger" ng-show="error">{{error}}</div>
+
+        <button type="button" class="btn btn-default btn-lg btn-block" ng-click="submit()" ng-disabled="sending">
+            <span ng-hide="sending">Reenviar el mail</span>
+            <span ng-show="sending"><i class="fa fa-spinner fa-spin"></i> Enviando...</span>
+        </button>
+    </div>
+
+    <p class="text-center bom-auth-note">
+        <a href="" ng-click="auth.view = 'login'">Volver al ingreso</a>
+    </p>
+</div>

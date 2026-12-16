@@ -16,7 +16,9 @@
             updateSettings: {method: 'PUT', params: {type:'settings'}},
             updatePassword: {method: 'PUT', params: {type:'password'}},
             loginPassword: {method: 'POST', params: {type:'login_password'}},
-            loginGoogle: {method: 'POST', params: {type:'login_google'}}
+            loginGoogle: {method: 'POST', params: {type:'login_google'}},
+            register: {method: 'POST', params: {type:'register'}},
+            forgotPassword: {method: 'POST', params: {type:'forgot_password'}}
         });
     });
 

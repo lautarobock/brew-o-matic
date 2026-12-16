@@ -94,7 +94,9 @@
                 </div>
 
                 <div class="panel panel-default bom-auth-card">
-                    <div class="panel-body">
+                    <div class="panel-body" ng-if="auth.view === 'signup'" ng-include="'partial/user/signup.html'"></div>
+                    <div class="panel-body" ng-if="auth.view === 'forgot'" ng-include="'partial/user/forgot.html'"></div>
+                    <div class="panel-body" ng-show="auth.view === 'login'">
                         <div class="alert alert-danger" ng-show="loginError">{{loginError}}</div>
 
                         <h4>Ingresá con tu email</h4>
@@ -108,6 +110,9 @@
                                 <input type="password" class="form-control input-lg" id="password" placeholder="Contraseña" ng-model="password" autocomplete="current-password" required />
                             </div>
                             <button type="submit" class="btn btn-danger btn-lg btn-block" id="loginPassword">Ingresar</button>
+                            <p class="text-center bom-auth-note" ng-show="auth.mailEnabled">
+                                <a href="" ng-click="auth.view = 'forgot'">¿Olvidaste tu contraseña?</a>
+                            </p>
                         </form>
 
                         <div class="bom-auth-divider"><span>o</span></div>
@@ -115,6 +120,9 @@
                         <div id="googleButton" class="bom-auth-google"></div>
                         <p class="help-block text-center bom-auth-note">
                             ¿Es tu primera vez o todavía no tenés contraseña? Entrá con Google y la creás en un paso.
+                        </p>
+                        <p class="text-center bom-auth-note" ng-show="auth.mailEnabled">
+                            ¿No usás Google? <a href="" ng-click="auth.view = 'signup'">Creá tu cuenta con tu email</a>
                         </p>
                     </div>
                 </div>

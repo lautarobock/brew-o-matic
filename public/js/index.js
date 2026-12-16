@@ -214,6 +214,10 @@
             $location.path(path);
         };
 
+        // view: 'login', 'signup' o 'forgot'. mailEnabled lo define
+        // /js/google-config.js: sin SMTP no hay registro ni recuperacion.
+        $scope.auth = { view: 'login', mailEnabled: !!window.BOM_MAIL_ENABLED };
+
         $scope.loginPassword = function() {
             User.loginPassword({email: $scope.email, password: $scope.password}, function(user) {
                 $rootScope.loginSuccess = true;
