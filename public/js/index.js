@@ -237,7 +237,7 @@
     alerts.factory("alertFactory", function($rootScope) {
         var alerts = [];
         return {
-            create: function(type,text,title) {
+            create: function(type,text,title,duration) {
                 alerts = [];
                 var a = {
                     type:  type,
@@ -248,7 +248,7 @@
                 setTimeout(function() {
                     util.Arrays.remove(alerts,a);
                     $rootScope.$apply();
-                },5000)
+                },duration || 5000)
             },
             getAlerts: function() {
                 return alerts;

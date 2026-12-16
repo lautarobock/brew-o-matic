@@ -13,7 +13,7 @@ var auth = require('../util/authRequest.js');
 var mailer = require('../util/mailer.js');
 var rateLimit = require('../util/rateLimit.js');
 
-// Se cuentan por email exista o no la cuenta, para no revelar cuales existen
+// Mails enviados por cuenta
 var allowPerMinute = rateLimit(1, 60 * 1000);
 var allowPerDay = rateLimit(5, 24 * 60 * 60 * 1000);
 
@@ -31,19 +31,9 @@ function resetMail(email, url) {
     };
 }
 
-async function sendReset(email) {
-    var user = await model.User.findOne(users.emailQuery(email)).exec();
-    if (!user) return;
-    var token = auth.newToken();
-    await model.PasswordReset.create({ user_id: user._id, tokenHash: auth.hashToken(token) });
-    // A la direccion guardada en la cuenta, no a la que escribieron
-    await mailer.send(resetMail(user.email, auth.pageUrl('recuperar-contrasena', token)));
-}
-
 /**
  * POST /user/forgot_password  { email }
- * Responde lo mismo, y sin esperar el envio, exista o no la cuenta: ni la
- * respuesta ni lo que tarda revelan quien esta registrado.
+ * Avisa en el momento si no hay cuenta o si el mail no se pudo enviar.
  */
 async function forgot(req, res) {
     if (!mailer.isConfigured()) {
@@ -52,16 +42,28 @@ async function forgot(req, res) {
     var email = users.normalizeEmail(auth.text(req.body && req.body.email));
     var invalid = auth.validateEmail(email);
     if (invalid) return res.status(400).send({ error: invalid });
+    // Tambien evita que se prueben muchos emails para ver cuales tienen cuenta
     if (!auth.allowRequest(req)) return res.status(429).send({ error: auth.TOO_MANY_REQUESTS });
+
+    var user = await model.User.findOne(users.emailQuery(email)).exec();
+    if (!user) return res.status(404).send({ error: 'No hay ninguna cuenta con ese email.' });
+
     if (!allowPerMinute(email)) return res.status(429).send({ error: auth.WAIT_A_MINUTE });
     if (!allowPerDay(email)) {
         return res.status(429).send({ error: 'Ya pediste varios mails. Revisá la carpeta de spam o probá mañana.' });
     }
 
-    res.send({ ok: true });
-    sendReset(email).catch(function(err) {
+    var token = auth.newToken();
+    var request = await model.PasswordReset.create({ user_id: user._id, tokenHash: auth.hashToken(token) });
+    try {
+        // A la direccion guardada en la cuenta, no a la que escribieron
+        await mailer.send(resetMail(user.email, auth.pageUrl('recuperar-contrasena', token)));
+    } catch (err) {
         console.log('Error enviando mail de recuperacion:', err.message);
-    });
+        await model.PasswordReset.deleteOne({ _id: request._id }).exec();
+        return res.status(502).send({ error: 'No pudimos enviar el mail. Intentá nuevamente en unos minutos.' });
+    }
+    res.send({ ok: true });
 }
 
 /**
@@ -84,8 +86,9 @@ async function reset(req, res) {
         return res.status(400).send({ error: 'El link venció o ya se usó. Pedí uno nuevo desde "¿Olvidaste tu contraseña?".' });
     }
 
+    users.claimEmail(user); // abrio el mail: el email es suyo
     user.password = await auth.hashPassword(password);
-    await user.save();
+    await user.save(model.SAVE_MODIFIED_ONLY);
     await model.PasswordReset.deleteMany({ user_id: user._id }).exec();
 
     users.startSession(req, user);

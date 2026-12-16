@@ -43,6 +43,10 @@
         if (password.length < 6) return 'La contraseña debe tener al menos 6 caracteres.';
         if (password !== document.getElementById('repeat').value) return 'Las contraseñas no coinciden.';
         return { password: password };
+    }, function(user) {
+        // Igual que en LoginController: deja la sesion iniciada
+        localStorage.setItem('bomuser', JSON.stringify(user));
+        window.location.replace('/');
     });
 </script>
 </body>

@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
-    <title>Activar tu cuenta - Brew-o-Matic</title>
+    <title>Confirmar tu email - Brew-o-Matic</title>
     <!-- Solo recursos propios: ver /js/auth-page.js -->
     <link rel="stylesheet" href="/bower_components/bootstrap/css/bootstrap.min.css">
     <link rel="stylesheet" href="/css/auth.css">
@@ -14,13 +14,14 @@
     <div class="bom-auth">
         <div class="bom-auth-intro">
             <h1>Brew-o-Matic</h1>
-            <p class="lead">Falta un solo paso para activar tu cuenta.</p>
+            <p class="lead">Confirmá que este email es tuyo.</p>
         </div>
         <div class="panel panel-default bom-auth-card">
             <div class="panel-body">
                 <div class="alert alert-danger" id="error" role="alert" hidden></div>
+                <div class="alert alert-success" id="done" role="status" hidden>Listo, confirmaste tu email.</div>
                 <form id="form" novalidate>
-                    <button type="submit" class="btn btn-danger btn-lg btn-block" id="submit">Activar mi cuenta</button>
+                    <button type="submit" class="btn btn-danger btn-lg btn-block" id="submit">Confirmar mi email</button>
                 </form>
                 <p class="text-center bom-auth-note"><a href="/">Ir a Brew-o-Matic</a></p>
             </div>
@@ -29,7 +30,10 @@
 </div>
 <script src="/js/auth-page.js"></script>
 <script>
-    authPage('/user/confirm', function() { return {}; });
+    authPage('/user/confirm', function() { return {}; }, function() {
+        document.getElementById('form').className += ' hidden';
+        document.getElementById('done').hidden = false;
+    });
 </script>
 </body>
 </html>
