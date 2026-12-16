@@ -595,7 +595,10 @@ exports.save = function(req, res) {
         //Update tags
         for (var i=0; i<s.tags.length; i++) {
             var tag = new model.Tag({_id:s.tags[i]});
-            tag.save();
+            // Sin catch, una etiqueta que ya existe (11000) cierra el proceso
+            tag.save().catch(function(err) {
+                if (err.code !== 11000) console.log("Error guardando etiqueta", err.message);
+            });
         }
     }
 
