@@ -10,8 +10,9 @@
 
         var EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-        // Si ya lo escribio en el login no se lo pedimos de nuevo
-        $scope.form = { email: $scope.email || '' };
+        // Si ya lo escribio en el registro o en el login no se lo pedimos de nuevo
+        $scope.form = { email: $scope.auth.email || $scope.email || '' };
+        $scope.auth.email = '';
         $scope.sending = false;
         $scope.sent = false;
         $scope.resent = false;

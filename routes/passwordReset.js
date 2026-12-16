@@ -84,6 +84,7 @@ async function reset(req, res) {
         return res.status(400).send({ error: 'El link venció o ya se usó. Pedí uno nuevo desde "¿Olvidaste tu contraseña?".' });
     }
 
+    users.claimEmail(user); // abrio el mail: el email es suyo
     user.password = await auth.hashPassword(password);
     await user.save();
     await model.PasswordReset.deleteMany({ user_id: user._id }).exec();

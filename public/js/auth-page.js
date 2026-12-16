@@ -17,9 +17,10 @@
 
     /**
      * Al enviar el formulario manda { token } mas lo que devuelva getData() a
-     * `url`. Si getData() devuelve un string, lo muestra como error.
+     * `url`. Si getData() devuelve un string, lo muestra como error. Al
+     * terminar llama a onSuccess(respuesta).
      */
-    window.authPage = function(url, getData) {
+    window.authPage = function(url, getData, onSuccess) {
         var token = window.location.hash.slice(1);
         if (!token) {
             showError('El link está incompleto. Abrilo de nuevo desde el mail que te mandamos.', false);
@@ -41,9 +42,7 @@
                 var response = {};
                 try { response = JSON.parse(xhr.responseText); } catch (e) {}
                 if (xhr.status === 200) {
-                    // Igual que en LoginController: deja la sesion iniciada
-                    localStorage.setItem('bomuser', JSON.stringify(response));
-                    window.location.replace('/');
+                    onSuccess(response);
                 } else {
                     showError(response.error || 'Hubo un problema. Intentá nuevamente.', xhr.status >= 500);
                 }

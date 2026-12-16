@@ -3,6 +3,7 @@ var model = require('../domain/model.js');
 var actions = require('./actions.js');
 var passwords = require('../util/password.js');
 var googleAuth = require('../util/googleAuth.js');
+var crypto = require('crypto');
 var mongoose = require('mongoose');
 var Arrays = require("../public/js/util/util.js").Arrays;
 
@@ -235,20 +236,46 @@ exports.getByGoogleId = function(req, res){
     });
 };
 
+// google_id de las cuentas registradas con email. El resto es al azar porque
+// el front lo usa para recuperar la sesion.
+var EMAIL_ACCOUNT_PREFIX = 'email_';
+
+function newEmailAccountId() {
+    return EMAIL_ACCOUNT_PREFIX + crypto.randomBytes(16).toString('hex');
+}
+exports.newEmailAccountId = newEmailAccountId;
+
 /**
- * Busca al usuario de una cuenta de Google. Si no hay, pero existe una cuenta
- * registrada con ese mismo email, las asocia para no duplicarla. Solo si el
- * email esta validado de los dos lados: si no, seria de otra persona.
+ * Llamar cuando alguien demuestra que el email de la cuenta es suyo (no guarda).
+ * Si la cuenta se registro con email y no estaba confirmada, la pudo haber
+ * creado otra persona: se anulan la contraseña y el id que esa persona conoce.
+ */
+function claimEmail(user) {
+    if (user.emailVerified || String(user.google_id).indexOf(EMAIL_ACCOUNT_PREFIX) !== 0) return;
+    user.emailVerified = true;
+    user.password = undefined;
+    user.google_id = newEmailAccountId();
+}
+exports.claimEmail = claimEmail;
+
+/**
+ * Busca al usuario de una cuenta de Google. Si no hay, pero alguien se
+ * registro con ese mismo email, asocia las dos para no duplicarla. El email
+ * que llega aca ya lo valido Google.
  */
 function findGoogleUser(googleId, email, cb) {
     model.User.findOne({ $or: [{ google_id: googleId }, { linkedGoogleId: googleId }] })
         .select('+password').exec(function(err, user) {
             if (err || user || !email) return cb(err, user);
             var query = emailQuery(email);
-            query.emailVerified = true;
+            query.google_id = new RegExp('^' + EMAIL_ACCOUNT_PREFIX);
             query.linkedGoogleId = { $exists: false };
-            model.User.findOneAndUpdate(query, { linkedGoogleId: googleId }, { new: true })
-                .select('+password').exec(cb);
+            model.User.findOne(query).select('+password').exec(function(err, user) {
+                if (err || !user) return cb(err, user);
+                claimEmail(user);
+                user.linkedGoogleId = googleId;
+                user.save(function(saveErr) { cb(saveErr, user); });
+            });
         });
 }
 
