@@ -5,6 +5,7 @@ var model = require('../domain/model.js');
 var observer = require("./observer");
 var Arrays = require('../public/js/util/util.js').Arrays;
 var stable = require('stable');
+var logError = require('../util/logError.js');
 
 function processFilter(filter) {
     if ( filter && filter.searchCriteria ) {
@@ -595,9 +596,9 @@ exports.save = function(req, res) {
         //Update tags
         for (var i=0; i<s.tags.length; i++) {
             var tag = new model.Tag({_id:s.tags[i]});
-            // Sin catch, una etiqueta que ya existe (11000) cierra el proceso
             tag.save().catch(function(err) {
-                if (err.code !== 11000) console.log("Error guardando etiqueta", err.message);
+                // 11000: la etiqueta ya existe
+                if (err.code !== 11000) logError("Error guardando etiqueta")(err);
             });
         }
     }
@@ -624,13 +625,14 @@ exports.save = function(req, res) {
          */
         if (recipe.cloneFrom ) {
             model.Recipe.findOne({_id:recipe.cloneFrom}).exec(function(err,original){
+                if (!original) return; // la borraron
                 original.clonedBy.push({
                     _id: req.session.user_id,
                     name: req.session.user_name,
                     recipe_id: id
                 });
                 original.clonedByCount = original.clonedBy.length;
-                original.save();
+                original.save().catch(logError("Error guardando receta clonada"));
                 notifications.notifyRecipeCloned(original.owner,recipe,req.session.user_id,req.session.user_name,original.NAME);
             });
 
@@ -786,6 +788,7 @@ exports.fireFermentationNotification = function() {
                 var timeFromEstimate = recipe.fermentation.estimateDate.getTime();
 
                 var previousStage = null;
+                var changed = false;
                 for ( var j=0; j<recipe.fermentation.stages.length; j++ ) {
                     var stage = recipe.fermentation.stages[j];
 
@@ -793,8 +796,7 @@ exports.fireFermentationNotification = function() {
                         console.log("ESTA VA:",recipe._id,stage);
 
                         stage.alertDone = true;
-
-                        recipe.save();
+                        changed = true;
 
                         notifications.notifyChangeFermentationStage(
                             recipe.owner,
@@ -814,6 +816,9 @@ exports.fireFermentationNotification = function() {
 
                     previousStage = stage;
                 }
+
+                // Una sola vez: Mongoose no permite guardados en paralelo
+                if ( changed ) recipe.save().catch(logError("Error guardando avisos de fermentacion"));
             }
         }
     });

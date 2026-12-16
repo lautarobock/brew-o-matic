@@ -3,6 +3,7 @@ var model = require('../domain/model.js');
 var mongoose = require('mongoose');
 var Arrays = require("../public/js/util/util.js").Arrays;
 var push = require("./push");
+var logError = require('../util/logError.js');
 /*
  * GET users listing.
  */
@@ -168,7 +169,7 @@ exports.TempDeviceReport.save = function(req, res) {
                                 actual.coldStatus == base.coldStatus &&
                                 actual.heatStatus == base.heatStatus ) {
                                 // actual.remove();
-                                if ( toRemove ) toRemove.remove();
+                                if ( toRemove ) toRemove.remove().catch(logError('Error eliminando medicion duplicada'));
                                 toRemove = actual;
                                 console.log("ELIMIMAR");
                             } else {

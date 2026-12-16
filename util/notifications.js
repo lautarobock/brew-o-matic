@@ -1,6 +1,7 @@
 var model = require('../domain/model.js');
 var mongoose = require('mongoose');
 var push = require("../routes/push");
+var logError = require('./logError.js');
 
 exports.Status = {
     New: 'new',
@@ -228,7 +229,7 @@ exports.removeOld = function() {
     model.Notification.remove({date:{$lt:from},status:'read'}).exec(function() {
         from = new Date(new Date().getTime()-6*24*60*60*1000);
         console.log("Eliminando todas desde ",from);
-        model.Notification.remove({date:{$lt:from}}).exec();
+        model.Notification.remove({date:{$lt:from}}).exec().catch(logError('Error eliminando notificaciones'));
     });
 };
 
@@ -237,7 +238,7 @@ exports.removeOld = function() {
  */
 exports.findAll = function(req,res) {
     model.Notification.find({user_id:req.session.user_id}).sort("-date").exec(function(err,notifications) {
-        model.Notification.update({user_id:req.session.user_id,status:'new'},{$set:{status:'unread'}},{multi:true}).exec();
+        model.Notification.update({user_id:req.session.user_id,status:'new'},{$set:{status:'unread'}},{multi:true}).exec().catch(logError('Error actualizando notificaciones'));
         res.send(notifications);
     });
 
